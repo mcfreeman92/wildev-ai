@@ -1,0 +1,28 @@
+{
+  "descripcion": "Versiones exactas de los proyectos originales que wildev-ai reutiliza. scripts/instalar.sh las descarga tal cual; scripts/actualizar-upstream.sh mueve estos pines.",
+  "proyectos": {
+    "gentle-ai": {
+      "repo": "https://github.com/mcfreeman92/gentle-ai",
+      "original": "https://github.com/Gentleman-Programming/gentle-ai",
+      "commit": "baab3d66f93b1f6e0970c4aa8348cf49c62249c0",
+      "autor": "Alan Buscaglia (Gentleman Programming)",
+      "licencia": "MIT",
+      "que_aporta": "Método ODD, revisión RDD por riesgo, permisos, skills de flujo, agentes de revisión 4R, instalador de Engram"
+    },
+    "engram": {
+      "repo": "https://github.com/Gentleman-Programming/engram",
+      "commit": "0308b9c1afc108d96a429ab6b1d4d5b5eb014f2d",
+      "autor": "Alan Buscaglia (Gentleman Programming)",
+      "licencia": "MIT",
+      "que_aporta": "Memoria persistente por MCP, con Git Sync hacia el repo"
+    },
+    "ecc": {
+      "repo": "https://github.com/affaan-m/everything-claude-code",
+      "commit": "7959e91ab49718f7e82f63915193404b93ea316a",
+      "version": "2.2.3",
+      "autor": "Affaan Mustafa",
+      "licencia": "MIT",
+      "que_aporta": "Agentes especialistas, comandos, reglas por lenguaje, hooks de calidad y skills por stack"
+    }
+  }
+}

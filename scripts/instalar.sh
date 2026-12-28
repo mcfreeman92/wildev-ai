@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# wildev-ai: instala gentle-ai, Engram y ECC (versiones fijadas en upstream.lock.json)
+# dentro de un proyecto, y luego aplica la capa de integración.
+#
+# Uso:
+#   scripts/instalar.sh [--proyecto DIR] [--perfiles nucleo,laravel] [--solo-plan]
+#   scripts/instalar.sh --solo-binarios      (solo compila gentle-ai y engram)
+#
+# Requisitos: git, node 18+, npm y go 1.25+ (go solo si gentle-ai o engram no
+# están ya en el PATH). Variables opcionales:
+#   WILDEV_CACHE   carpeta para las copias de los proyectos originales
+#                  (por defecto ~/.cache/wildev-ai)
+#   WILDEV_BIN     dónde dejar los binarios gentle-ai y engram
+#                  (por defecto ~/.local/bin; debe estar en el PATH)
+set -euo pipefail
+
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROYECTO="$PWD"
+PERFILES="nucleo"
+SOLO_PLAN=0
+SOLO_BINARIOS=0
+CACHE="${WILDEV_CACHE:-$HOME/.cache/wildev-ai}"
+BIN="${WILDEV_BIN:-$HOME/.local/bin}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --proyecto) PROYECTO="$2"; shift 2 ;;
+    --perfiles|--perfil) PERFILES="$2"; shift 2 ;;
+    --solo-plan) SOLO_PLAN=1; shift ;;
+    --solo-binarios) SOLO_BINARIOS=1; shift ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    *) echo "opción desconocida: $1" >&2; exit 2 ;;
+  esac
+done
+
+PROYECTO="$(cd "$PROYECTO" && pwd)"
+PATH_ORIGINAL="$PATH"
+paso() { printf '\n==> %s\n' "$*"; }
+falla() { printf 'wildev-ai: %s\n' "$*" >&2; exit 1; }
+
+command -v git >/dev/null || falla "falta git"
+command -v node >/dev/null || falla "falta node 18 o más"
+command -v npm >/dev/null || falla "falta npm"
+[ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 18 ] || falla "se necesita node 18 o más"
+[ "$SOLO_BINARIOS" = 1 ] || git -C "$PROYECTO" rev-parse --show-toplevel >/dev/null 2>&1 || falla "$PROYECTO no es un repositorio git"
+
+pin() { node -p "require('$RAIZ/upstream.lock.json').proyectos['$1'].$2"; }
+PERFIL_JSON="$(node "$RAIZ/scripts/integrar.js" perfil --perfiles "$PERFILES")"
+campo() { node -e "const p=JSON.parse(process.argv[1]);const v=$1;process.stdout.write(Array.isArray(v)?v.join(','):String(v))" "$PERFIL_JSON"; }
+COMPONENTES="$(campo 'p.gentleAi.componentes')"
+PERSONA="$(campo 'p.gentleAi.persona')"
+MODULOS="$(campo 'p.ecc.modulos')"
+SKILLS="$(campo 'p.ecc.skills')"
+
+echo "wildev-ai · proyecto: $PROYECTO · perfiles: $PERFILES"
+echo "  gentle-ai $(pin gentle-ai commit | cut -c1-12): componentes $COMPONENTES, persona $PERSONA"
+echo "  engram    $(pin engram commit | cut -c1-12)"
+echo "  ECC       $(pin ecc commit | cut -c1-12): módulos $MODULOS"
+echo "            skills $SKILLS"
+[ "$SOLO_PLAN" = 1 ] && { echo; echo "(solo plan: no se instaló nada)"; exit 0; }
+
+# Copia un proyecto original en el commit fijado, sin historia.
+traer() {
+  local nombre="$1" repo commit dir
+  repo="$(pin "$nombre" repo)"; commit="$(pin "$nombre" commit)"; dir="$CACHE/$nombre"
+  if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" = "$commit" ]; then
+    echo "$nombre ya está en $commit"
+  else
+    rm -rf "$dir"; mkdir -p "$dir"
+    git -C "$dir" init -q
+    git -C "$dir" remote add origin "$repo"
+    GIT_LFS_SKIP_SMUDGE=1 git -C "$dir" fetch -q --depth 1 origin "$commit"
+    GIT_LFS_SKIP_SMUDGE=1 git -C "$dir" checkout -q FETCH_HEAD
+  fi
+}
+
+compilar() {
+  local nombre="$1" paquete="$2" binario="$3"
+  if command -v "$binario" >/dev/null 2>&1; then echo "$binario ya está en el PATH"; return; fi
+  command -v go >/dev/null || falla "falta $binario y no hay go para compilarlo"
+  traer "$nombre"
+  mkdir -p "$BIN"
+  (cd "$CACHE/$nombre" && go build -o "$BIN/$binario" "$paquete")
+}
+
+mkdir -p "$CACHE"
+export PATH="$BIN:$PATH"
+
+paso "1/6 Binarios de gentle-ai y Engram"
+compilar gentle-ai ./cmd/gentle-ai gentle-ai
+compilar engram ./cmd/engram engram
+[ "$SOLO_BINARIOS" = 1 ] && { echo "binarios listos en $BIN"; exit 0; }
+
+paso "2/6 ECC"
+traer ecc
+(cd "$CACHE/ecc" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null)
+
+paso "3/6 gentle-ai en el proyecto (método ODD, RDD, permisos, Engram)"
+(cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
+  gentle-ai install --agent claude-code --scope workspace \
+  --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
+node "$RAIZ/scripts/integrar.js" guardar-permisos --proyecto "$PROYECTO"
+
+paso "4/6 ECC en el proyecto (agentes, comandos, reglas, hooks)"
+(cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
+  --modules "$MODULOS" --enable-hooks >/dev/null)
+(cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
+  --skills "$SKILLS" >/dev/null)
+
+paso "5/6 Integración wildev-ai"
+node "$RAIZ/scripts/integrar.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES"
+
+paso "6/6 Verificación"
+node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"
+
+case ":${PATH_ORIGINAL}:" in
+  *":$BIN:"*) ;;
+  *) printf '\nAviso: %s no está en tu PATH. Los hooks llaman a gentle-ai y engram por su nombre.\nAgrega esta línea a tu ~/.bashrc o ~/.zshrc:\n  export PATH="%s:$PATH"\n' "$BIN" "$BIN" ;;
+esac
+
+cat <<FIN
+
+Listo. Revisa los cambios con "git status" y súbelos cuando quieras:
+la carpeta .claude/ y, más adelante, .engram/ hacen que todo funcione igual en la nube.
+FIN

@@ -1,0 +1,49 @@
+{
+  "descripcion": "Base para cualquier proyecto: método de gentle-ai, memoria Engram y caja de herramientas de ECC.",
+  "gentleAi": {
+    "componentes": [
+      "engram",
+      "skills",
+      "permissions",
+      "persona"
+    ],
+    "persona": "neutral"
+  },
+  "ecc": {
+    "modulos": [
+      "rules-core",
+      "agents-core",
+      "commands-core",
+      "hooks-runtime"
+    ],
+    "skills": [
+      "tdd-workflow",
+      "verification-loop",
+      "security-review",
+      "coding-standards",
+      "api-design",
+      "backend-patterns",
+      "database-migrations",
+      "e2e-testing"
+    ],
+    "hooksDesactivados": {
+      "session:start": "Engram carga el contexto de sesiones anteriores",
+      "pre:compact": "Engram guarda el estado antes de compactar",
+      "stop:session-end": "Engram es la única memoria persistente",
+      "stop:evaluate-session": "el aprendizaje continuo llega en la fase 3, con aprobación del usuario",
+      "pre:observe:continuous-learning": "el aprendizaje continuo llega en la fase 3, con aprobación del usuario",
+      "pre:edit-write:gateguard-fact-force": "ODD ya exige explorar antes de editar; este gate duplica turnos",
+      "stop:desktop-notify": "no aplica en sesiones en la nube",
+      "pre:bash:gateguard-fact-force": "ODD ya exige explorar antes de actuar; este gate duplica turnos",
+      "pre:bash:tmux-reminder": "en la nube no hay tmux",
+      "pre:bash:auto-tmux-dev": "reescribe comandos para usar tmux, que no hay en la nube"
+    },
+    "entorno": {
+      "ECC_SESSION_START_CONTEXT": "off"
+    }
+  },
+  "nube": {
+    "engramGitSync": true
+  },
+  "atribucion": "claude"
+}

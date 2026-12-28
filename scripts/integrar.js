@@ -1,0 +1,320 @@
+#!/usr/bin/env node
+'use strict';
+// Capa de integración de wildev-ai. No reemplaza a gentle-ai, Engram ni ECC: corre
+// después de sus instaladores y resuelve los choques entre ellos.
+//
+//   node scripts/integrar.js guardar-permisos --proyecto <dir>
+//   node scripts/integrar.js aplicar --proyecto <dir> --perfiles nucleo,laravel
+//   node scripts/integrar.js verificar --proyecto <dir>
+//
+// Solo usa Node (18+), sin dependencias.
+const fs = require('fs');
+const path = require('path');
+
+const RAIZ_WILDEV = path.resolve(__dirname, '..');
+const MARCA_INICIO = '<!-- wildev-ai:contrato -->';
+const MARCA_FIN = '<!-- /wildev-ai:contrato -->';
+const DUENO = 'wildev-ai';
+const CMD_SYNC_IMPORTAR = 'command -v engram >/dev/null 2>&1 && engram sync --import >/dev/null 2>&1 || true';
+const CMD_SYNC_EXPORTAR = 'command -v engram >/dev/null 2>&1 && engram sync >/dev/null 2>&1 || true';
+
+// ---------- utilidades ----------
+
+function leerJson(ruta, defecto = null) {
+  try { return JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch (_) { return defecto; }
+}
+
+function escribirJson(ruta, objeto) {
+  fs.mkdirSync(path.dirname(ruta), { recursive: true });
+  fs.writeFileSync(ruta, JSON.stringify(objeto, null, 2) + '\n');
+}
+
+function unicos(lista) { return [...new Set(lista.filter(Boolean))]; }
+
+// ---------- perfiles ----------
+
+function cargarPerfil(nombre, visitados = new Set()) {
+  if (visitados.has(nombre)) throw new Error(`herencia circular en el perfil ${nombre}`);
+  visitados.add(nombre);
+  const ruta = path.join(RAIZ_WILDEV, 'perfiles', `${nombre}.json`);
+  const p = leerJson(ruta);
+  if (!p) throw new Error(`no existe el perfil "${nombre}" (${ruta})`);
+  const base = p.hereda ? cargarPerfil(p.hereda, visitados) : {};
+  return combinarPerfiles(base, p);
+}
+
+function combinarPerfiles(a, b) {
+  const ea = a.ecc || {}; const eb = b.ecc || {};
+  const ga = a.gentleAi || {}; const gb = b.gentleAi || {};
+  return {
+    nombres: unicos([...(a.nombres || []), ...(b.nombres || [])]),
+    gentleAi: {
+      componentes: unicos([...(ga.componentes || []), ...(gb.componentes || [])]),
+      persona: gb.persona || ga.persona || 'neutral',
+    },
+    ecc: {
+      modulos: unicos([...(ea.modulos || []), ...(eb.modulos || [])]),
+      skills: unicos([...(ea.skills || []), ...(eb.skills || [])]),
+      hooksDesactivados: { ...(ea.hooksDesactivados || {}), ...(eb.hooksDesactivados || {}) },
+      entorno: { ...(ea.entorno || {}), ...(eb.entorno || {}) },
+    },
+    nube: { ...(a.nube || {}), ...(b.nube || {}) },
+    atribucion: b.atribucion || a.atribucion || 'ninguna',
+  };
+}
+
+function resolverPerfiles(lista) {
+  return lista.reduce((acc, nombre) => {
+    const p = cargarPerfil(nombre);
+    p.nombres = [nombre];
+    return combinarPerfiles(acc, p);
+  }, {});
+}
+
+// ---------- choque 1: los permisos de gentle-ai no viajan con el repo ----------
+// gentle-ai escribe su lista de rutas prohibidas en ~/.claude/settings.json, aun con
+// --scope workspace. En la nube esa carpeta se borra en cada sesión, así que copiamos
+// solo las listas "deny" y "ask" al settings.json del proyecto. No copiamos
+// "defaultMode" ni "allow": esas son decisiones de cada persona, no del repo.
+
+function combinarPermisos(guardados, actuales) {
+  const g = guardados || {}; const a = actuales || {};
+  const resultado = { ...a };
+  for (const clave of ['deny', 'ask']) {
+    const lista = unicos([...(g[clave] || []), ...(a[clave] || [])]);
+    if (lista.length) resultado[clave] = lista;
+  }
+  return Object.keys(resultado).length ? resultado : undefined;
+}
+
+// ---------- choque 2: ECC escribe rutas absolutas en sus hooks ----------
+// El instalador de ECC para proyectos incrusta la ruta absoluta de .claude/ en
+// base64 dentro de cada comando. En otra máquina o en la nube esa ruta no existe.
+// La cambiamos por CLAUDE_PROJECT_DIR, que Claude Code define al correr hooks.
+
+const RUTA_PORTABLE = "(process.env.CLAUDE_PROJECT_DIR?require('path').join(process.env.CLAUDE_PROJECT_DIR,'.claude'):'')";
+
+function hacerPortable(comando, rutaClaude) {
+  if (typeof comando !== 'string') return comando;
+  const b64 = Buffer.from(rutaClaude, 'utf8').toString('base64');
+  return comando.split(`Buffer.from('${b64}','base64').toString('utf8')`).join(RUTA_PORTABLE);
+}
+
+function recorrerComandos(hooks, funcion) {
+  for (const lista of Object.values(hooks || {})) {
+    for (const grupo of lista || []) {
+      for (const h of grupo.hooks || []) {
+        if (h && typeof h.command === 'string') h.command = funcion(h.command);
+      }
+    }
+  }
+}
+
+// ---------- memoria en la nube: Engram Git Sync ----------
+
+function quitarHooksPropios(hooks) {
+  for (const evento of Object.keys(hooks)) {
+    hooks[evento] = (hooks[evento] || []).filter((g) =>
+      !(g.hooks || []).some((h) => h.command === CMD_SYNC_IMPORTAR || h.command === CMD_SYNC_EXPORTAR));
+    if (!hooks[evento].length) delete hooks[evento];
+  }
+}
+
+function agregarHooksNube(hooks) {
+  hooks.SessionStart = hooks.SessionStart || [];
+  hooks.SessionStart.unshift({ matcher: 'startup|resume', hooks: [{ type: 'command', command: CMD_SYNC_IMPORTAR, timeout: 30 }] });
+  hooks.Stop = hooks.Stop || [];
+  hooks.Stop.push({ matcher: '', hooks: [{ type: 'command', command: CMD_SYNC_EXPORTAR, timeout: 30, async: true }] });
+}
+
+// ---------- choque 3: reglas que se contradicen en CLAUDE.md ----------
+
+function contrato(perfil) {
+  let texto = fs.readFileSync(path.join(RAIZ_WILDEV, 'integracion', 'CONTRATO.md'), 'utf8');
+  const atribucion = perfil.atribucion === 'claude'
+    ? fs.readFileSync(path.join(RAIZ_WILDEV, 'integracion', 'atribucion-claude.md'), 'utf8').trim()
+    : 'La atribución de commits sigue la regla de la persona instalada por gentle-ai.';
+  texto = texto
+    .replace('{{PERFILES}}', (perfil.nombres || []).join(', ') || 'nucleo')
+    .replace('{{ATRIBUCION}}', atribucion)
+    .replace('{{HOOKS_DESACTIVADOS}}', Object.entries(perfil.ecc.hooksDesactivados || {})
+      .map(([id, razon]) => `- \`${id}\`: ${razon}`).join('\n') || '- ninguno');
+  return `${MARCA_INICIO}\n${texto.trim()}\n${MARCA_FIN}\n`;
+}
+
+function insertarContrato(claudeMd, bloque) {
+  const original = claudeMd || '';
+  const i = original.indexOf(MARCA_INICIO);
+  const f = original.indexOf(MARCA_FIN);
+  if (i >= 0 && f > i) {
+    return original.slice(0, i) + bloque + original.slice(f + MARCA_FIN.length).replace(/^\n/, '');
+  }
+  return original.replace(/\s*$/, '\n\n') + bloque;
+}
+
+// ---------- comandos ----------
+
+function rutas(proyecto) {
+  const claude = path.join(proyecto, '.claude');
+  return {
+    claude,
+    settings: path.join(claude, 'settings.json'),
+    claudeMd: path.join(claude, 'CLAUDE.md'),
+    permisosGuardados: path.join(claude, 'wildev', 'permisos-gentle-ai.json'),
+    lock: path.join(claude, 'wildev', 'instalacion.json'),
+  };
+}
+
+function guardarPermisos(proyecto, home = require('os').homedir()) {
+  const r = rutas(proyecto);
+  const usuario = (leerJson(path.join(home, '.claude', 'settings.json'), {}) || {}).permissions || {};
+  const deProyecto = (leerJson(r.settings, {}) || {}).permissions || {};
+  const guardados = {
+    deny: unicos([...(usuario.deny || []), ...(deProyecto.deny || [])]),
+    ask: unicos([...(usuario.ask || []), ...(deProyecto.ask || [])]),
+  };
+  escribirJson(r.permisosGuardados, guardados);
+  return guardados;
+}
+
+// ---------- choque 4: Engram queda registrado con una ruta absoluta ----------
+// gentle-ai registra el servidor MCP de Engram con la ruta absoluta del binario.
+// Para que el repo funcione en otra máquina o en la nube, el proyecto declara
+// Engram en .mcp.json llamando al binario por su nombre (desde el PATH).
+
+function mcpPortable(proyecto) {
+  const r = rutas(proyecto);
+  const rutaMcp = path.join(proyecto, '.mcp.json');
+  const actual = leerJson(rutaMcp, { mcpServers: {} }) || { mcpServers: {} };
+  actual.mcpServers = actual.mcpServers || {};
+  const deGentle = leerJson(path.join(r.claude, 'mcp', 'engram.json'), null);
+  const args = (deGentle && Array.isArray(deGentle.args)) ? deGentle.args : ['mcp', '--tools=agent'];
+  const deseado = { type: 'stdio', command: 'engram', args };
+  const cambio = JSON.stringify(actual.mcpServers.engram) !== JSON.stringify(deseado);
+  actual.mcpServers.engram = deseado;
+  escribirJson(rutaMcp, actual);
+  return cambio;
+}
+
+function aplicar(proyecto, nombresPerfiles) {
+  const r = rutas(proyecto);
+  const perfil = resolverPerfiles(nombresPerfiles);
+  const settings = leerJson(r.settings, {});
+  const cambios = [];
+
+  const permisos = combinarPermisos(leerJson(r.permisosGuardados), settings.permissions);
+  if (JSON.stringify(permisos) !== JSON.stringify(settings.permissions)) {
+    settings.permissions = permisos;
+    cambios.push('rutas prohibidas de gentle-ai copiadas al proyecto (viajan a la nube)');
+  }
+
+  settings.hooks = settings.hooks || {};
+  const antes = JSON.stringify(settings.hooks);
+  recorrerComandos(settings.hooks, (c) => hacerPortable(c, path.resolve(r.claude)));
+  if (JSON.stringify(settings.hooks) !== antes) cambios.push('hooks de ECC sin rutas absolutas (funcionan en la nube)');
+
+  quitarHooksPropios(settings.hooks);
+  if (perfil.nube && perfil.nube.engramGitSync) {
+    agregarHooksNube(settings.hooks);
+    cambios.push('Engram Git Sync al iniciar y al terminar cada respuesta');
+  }
+
+  settings.env = settings.env || {};
+  const desactivados = Object.keys(perfil.ecc.hooksDesactivados || {});
+  const previos = String(settings.env.ECC_DISABLED_HOOKS || '').split(',').map((s) => s.trim());
+  settings.env.ECC_DISABLED_HOOKS = unicos([...previos, ...desactivados]).join(',');
+  Object.assign(settings.env, perfil.ecc.entorno || {});
+  cambios.push(`hooks de ECC que duplican a gentle-ai o Engram desactivados: ${desactivados.length}`);
+
+  escribirJson(r.settings, settings);
+
+  if (mcpPortable(proyecto)) cambios.push('Engram declarado en .mcp.json sin ruta absoluta');
+
+  const claudeMd = fs.existsSync(r.claudeMd) ? fs.readFileSync(r.claudeMd, 'utf8') : '';
+  fs.writeFileSync(r.claudeMd, insertarContrato(claudeMd, contrato(perfil)));
+  cambios.push('contrato de integración agregado a .claude/CLAUDE.md');
+
+  const lock = leerJson(path.join(RAIZ_WILDEV, 'upstream.lock.json'), {});
+  const version = (leerJson(path.join(RAIZ_WILDEV, 'package.json'), {}) || {}).version;
+  escribirJson(r.lock, {
+    wildev: version,
+    perfiles: perfil.nombres,
+    fecha: new Date().toISOString(),
+    upstream: Object.fromEntries(Object.entries(lock.proyectos || {}).map(([k, v]) => [k, v.commit])),
+  });
+  return { perfil, cambios };
+}
+
+function verificar(proyecto) {
+  const r = rutas(proyecto);
+  const settings = leerJson(r.settings);
+  const resultados = [];
+  const ok = (cond, texto) => resultados.push({ ok: !!cond, texto });
+  ok(settings, '.claude/settings.json es JSON válido');
+  if (settings) {
+    ok(((settings.permissions || {}).deny || []).length > 0, 'la lista de rutas prohibidas de gentle-ai está activa');
+    const comandos = [];
+    recorrerComandos(settings.hooks, (c) => { comandos.push(c); return c; });
+    const absolutos = comandos.filter((c) => /Buffer\.from\('[A-Za-z0-9+/=]+','base64'\)/.test(c));
+    ok(absolutos.length === 0, `ningún hook usa rutas absolutas (${absolutos.length} encontrados)`);
+    ok(comandos.some((c) => c.includes('gentle-ai review')), 'hooks de revisión de gentle-ai presentes');
+    ok(String((settings.env || {}).ECC_DISABLED_HOOKS || '').length > 0, 'hooks duplicados de ECC desactivados');
+  }
+  const mcp = leerJson(path.join(proyecto, '.mcp.json'));
+  ok(mcp && mcp.mcpServers && mcp.mcpServers.engram && !path.isAbsolute(mcp.mcpServers.engram.command),
+    'Engram declarado en .mcp.json de forma portable');
+  const md = fs.existsSync(r.claudeMd) ? fs.readFileSync(r.claudeMd, 'utf8') : '';
+  ok(md.includes(MARCA_INICIO) && md.includes(MARCA_FIN), 'contrato de integración presente en .claude/CLAUDE.md');
+  ok(md.includes('<!-- gentle-ai:'), 'instrucciones de gentle-ai presentes en .claude/CLAUDE.md');
+  ok(fs.existsSync(path.join(r.claude, 'ecc', 'install-state.json')), 'ECC instalado en el proyecto');
+  return resultados;
+}
+
+// ---------- CLI ----------
+
+function opcion(args, nombre, defecto) {
+  const i = args.indexOf(`--${nombre}`);
+  return i >= 0 && args[i + 1] ? args[i + 1] : defecto;
+}
+
+function principal(argv) {
+  const [sub, ...args] = argv;
+  const proyecto = path.resolve(opcion(args, 'proyecto', process.cwd()));
+  if (sub === 'guardar-permisos') {
+    guardarPermisos(proyecto);
+    return 0;
+  }
+  if (sub === 'aplicar') {
+    const perfiles = opcion(args, 'perfiles', 'nucleo').split(',').map((s) => s.trim()).filter(Boolean);
+    const { cambios } = aplicar(proyecto, perfiles);
+    for (const c of cambios) process.stdout.write(`✓ ${c}\n`);
+    return 0;
+  }
+  if (sub === 'perfil') {
+    const perfiles = opcion(args, 'perfiles', 'nucleo').split(',').map((s) => s.trim()).filter(Boolean);
+    process.stdout.write(JSON.stringify(resolverPerfiles(perfiles)) + '\n');
+    return 0;
+  }
+  if (sub === 'verificar') {
+    let fallo = false;
+    for (const r of verificar(proyecto)) {
+      process.stdout.write(`${r.ok ? '✓' : '✗'} ${r.texto}\n`);
+      if (!r.ok) fallo = true;
+    }
+    return fallo ? 1 : 0;
+  }
+  process.stderr.write('uso: integrar.js guardar-permisos|aplicar|perfil|verificar --proyecto <dir> [--perfiles a,b]\n');
+  return 2;
+}
+
+if (require.main === module) {
+  try { process.exit(principal(process.argv.slice(2))); } catch (e) {
+    process.stderr.write(`wildev-ai: ${e.message}\n`);
+    process.exit(1);
+  }
+}
+
+module.exports = {
+  combinarPermisos, hacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
+  guardarPermisos, mcpPortable, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+};

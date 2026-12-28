@@ -1,0 +1,5 @@
+{
+  "descripcion": "Apps móviles: React Native, Android (Kotlin) e iOS (Swift). Se suma al perfil nucleo.",
+  "hereda": "nucleo",
+  "ecc": { "skills": ["react-native-patterns", "kotlin-patterns", "kotlin-testing", "android-clean-architecture", "compose-multiplatform-patterns", "swiftui-patterns", "swift-concurrency-6-2", "swift-protocol-di-testing"] }
+}

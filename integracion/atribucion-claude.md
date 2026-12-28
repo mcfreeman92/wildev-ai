@@ -1,0 +1,1 @@
+**Atribución:** en proyectos con wildev-ai, los commits que Claude ayude a escribir llevan al final la línea `Co-Authored-By: Claude <noreply@anthropic.com>`. Esta regla reemplaza la de la persona de gentle-ai que pide no añadir atribución de IA.
