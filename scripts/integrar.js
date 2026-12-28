@@ -66,6 +66,7 @@ function combinarPerfiles(a, b) {
       hooksDesactivados: { ...(ea.hooksDesactivados || {}), ...(eb.hooksDesactivados || {}) },
       entorno: { ...(ea.entorno || {}), ...(eb.entorno || {}) },
     },
+    hookify: unicos([...(a.hookify || []), ...(b.hookify || [])]),
     nube: { ...(a.nube || {}), ...(b.nube || {}) },
     atribucion: b.atribucion || a.atribucion || 'ninguna',
   };
@@ -225,6 +226,44 @@ function copiarEcc(proyecto, perfil, raizEcc) {
   return { copiados: Object.keys(nuevos).length, retirados, omitidos, conservados, falta };
 }
 
+// ---------- reglas de Hookify propias ----------
+// Hookify es el sistema de reglas por proyecto de ECC. wildev-ai pone ahí lo que la
+// protección de ECC aún no cubre (configs de PHP). Las reglas viajan con el repo, y
+// Hookify ignora las que están en git salvo que ECC_HOOKIFY_ALLOW_TRACKED=1.
+
+const PREFIJO_HOOKIFY = 'hookify.wildev-';
+
+function aplicarHookify(proyecto, perfil, settings) {
+  const r = rutas(proyecto);
+  const quiero = perfil.hookify || [];
+  const cambios = [];
+  for (const nombre of quiero) {
+    const origen = path.join(RAIZ_WILDEV, 'integracion', 'hookify', nombre);
+    if (!fs.existsSync(origen)) throw new Error(`no existe la regla de Hookify ${nombre}`);
+    const destino = path.join(r.claude, nombre);
+    const nuevo = fs.readFileSync(origen, 'utf8');
+    if (!fs.existsSync(destino) || fs.readFileSync(destino, 'utf8') !== nuevo) {
+      fs.mkdirSync(r.claude, { recursive: true });
+      fs.writeFileSync(destino, nuevo);
+      cambios.push(nombre);
+    }
+  }
+  // Retira reglas propias que el perfil ya no pide.
+  let retiradas = 0;
+  for (const nombre of fs.existsSync(r.claude) ? fs.readdirSync(r.claude) : []) {
+    if (nombre.startsWith(PREFIJO_HOOKIFY) && nombre.endsWith('.local.md') && !quiero.includes(nombre)) {
+      fs.unlinkSync(path.join(r.claude, nombre));
+      retiradas += 1;
+    }
+  }
+  settings.env = settings.env || {};
+  if (quiero.length) settings.env.ECC_HOOKIFY_ALLOW_TRACKED = '1';
+  else if (settings.env.ECC_HOOKIFY_ALLOW_TRACKED === '1' && !fs.readdirSync(r.claude).some((n) => /^hookify\..+\.local\.md$/.test(n))) {
+    delete settings.env.ECC_HOOKIFY_ALLOW_TRACKED;
+  }
+  return { cambios, retiradas };
+}
+
 // ---------- cachés que no deben subirse ----------
 // gentle-ai regenera su registro de skills en .atl/ en cada mensaje (lo llama con
 // --no-gitignore). Es una caché local, así que la dejamos fuera del repo.
@@ -365,6 +404,10 @@ function aplicar(proyecto, nombresPerfiles) {
   Object.assign(settings.env, perfil.ecc.entorno || {});
   cambios.push(`hooks de ECC que duplican a gentle-ai o Engram desactivados: ${desactivados.length}`);
 
+  const hk = aplicarHookify(proyecto, perfil, settings);
+  if (hk.cambios.length) cambios.push(`reglas de Hookify de wildev-ai: ${hk.cambios.length} (configs de PHP protegidas)`);
+  if (hk.retiradas) cambios.push(`reglas de Hookify retiradas: ${hk.retiradas}`);
+
   escribirJson(r.settings, settings);
 
   if (mcpPortable(proyecto)) cambios.push('Engram declarado en .mcp.json sin ruta absoluta');
@@ -412,6 +455,12 @@ function verificar(proyecto) {
     const nombrados = unicos([...tabla.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]));
     const faltan = nombrados.filter((a) => !fs.existsSync(path.join(r.claude, 'agents', `${a}.md`)));
     ok(faltan.length === 0, `los verificadores de ECC nombrados en el contrato están instalados${faltan.length ? ` (faltan: ${faltan.join(', ')})` : ''}`);
+  }
+  const reglasHk = fs.existsSync(r.claude) ? fs.readdirSync(r.claude).filter((n) => n.startsWith(PREFIJO_HOOKIFY) && n.endsWith('.local.md')) : [];
+  if (reglasHk.length) {
+    const desactivados = String(((settings || {}).env || {}).ECC_DISABLED_HOOKS || '').split(',');
+    ok(((settings || {}).env || {}).ECC_HOOKIFY_ALLOW_TRACKED === '1' && !desactivados.includes('pre:hookify-runtime'),
+      `reglas de Hookify de wildev-ai activas (${reglasHk.length})`);
   }
   ok(fs.existsSync(path.join(r.claude, 'ecc', 'install-state.json')), 'ECC instalado en el proyecto');
   return resultados;
@@ -483,5 +532,5 @@ if (require.main === module) {
 
 module.exports = {
   combinarPermisos, hacerPortable, deshacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
-  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, verificadores, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, verificadores, aplicarHookify, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
 };

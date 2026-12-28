@@ -17,5 +17,9 @@
         "php"
       ]
     }
-  }
+  },
+  "hookify": [
+    "hookify.wildev-bloquear-configs-php.local.md",
+    "hookify.wildev-avisar-configs-php.local.md"
+  ]
 }

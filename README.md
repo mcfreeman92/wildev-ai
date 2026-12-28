@@ -25,6 +25,8 @@ wildev-ai está basado en estos proyectos y es compatible con ellos, pero no es 
 
 5. **Carga solo lo que tu stack necesita.** El instalador de ECC trabaja por módulos enteros (pedir 13 skills trae unas 150, y los agentes llegan los 72 juntos). wildev-ai usa ese instalador solo para los hooks de ECC y copia, sin cambiar ni un byte, los agentes, comandos, skills y reglas que pide el perfil, que es la vía manual que el propio README de ECC documenta.
 
+6. **Protege la configuración de PHP en el perfil `laravel`.** ECC impide que el agente relaje la configuración de ESLint, Prettier o Biome en vez de arreglar el código, pero su lista no incluye PHP. wildev-ai agrega dos reglas de Hookify, el sistema de reglas del propio ECC: editar `pint.json`, `phpstan.neon` (y su baseline), PHP-CS-Fixer, PHP_CodeSniffer o Psalm queda bloqueado, y crearlos solo avisa. Se retiran cuando ECC los incluya. Ver [integracion/hookify/](integracion/hookify/README.md).
+
 Detalle de cada choque y su solución: [integracion/conflictos.md](integracion/conflictos.md).
 
 ## Cuánto contexto usa
@@ -92,7 +94,7 @@ scripts/probar-ejemplo.sh laravel                    # instalación completa en 
 ## Plan
 
 - **Fase 1 (0.1):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
-- **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. Queda proponer a ECC que proteja `pint.json` y `phpstan.neon`.
+- **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3:** aprendizaje continuo de ECC (instincts) guardado en Engram y aprobado por ti, y escaneo de seguridad del propio entorno.
 - **Fase 4:** soporte para otros agentes (Codex, OpenCode), que gentle-ai y ECC ya manejan.
 

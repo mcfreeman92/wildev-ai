@@ -151,3 +151,31 @@ test('la tabla de verificadores solo nombra agentes instalados', () => {
   const vacio = w.verificadores(w.resolverPerfiles(['nucleo']), path.join(os.tmpdir(), 'no-existe'));
   assert.ok(vacio.includes('el verificador genérico de gentle-ai'));
 });
+
+test('las reglas de Hookify se copian según el perfil y se retiran si ya no se piden', () => {
+  const proyecto = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-hk-'));
+  fs.mkdirSync(path.join(proyecto, '.claude'));
+  fs.writeFileSync(path.join(proyecto, '.claude', 'hookify.mia.local.md'), 'ajena');
+  const laravel = w.resolverPerfiles(['laravel']);
+  assert.ok(laravel.hookify.length >= 2);
+  const settings = {};
+  const r1 = w.aplicarHookify(proyecto, laravel, settings);
+  assert.strictEqual(r1.cambios.length, laravel.hookify.length);
+  assert.strictEqual(settings.env.ECC_HOOKIFY_ALLOW_TRACKED, '1');
+  for (const n of laravel.hookify) {
+    const txt = fs.readFileSync(path.join(proyecto, '.claude', n), 'utf8');
+    assert.match(txt, /^---\nname: /);
+  }
+  // La regla de bloqueo cubre las configs de PHP y no otros archivos.
+  const bloqueo = fs.readFileSync(path.join(proyecto, '.claude', 'hookify.wildev-bloquear-configs-php.local.md'), 'utf8');
+  const patron = new RegExp(bloqueo.match(/pattern: (.+)/)[1]);
+  for (const f of ['pint.json', 'a/phpstan.neon', 'phpstan.neon.dist', 'phpstan-baseline.neon', '.php-cs-fixer.dist.php', 'phpcs.xml', 'psalm.xml']) assert.ok(patron.test(f), f);
+  for (const f of ['composer.json', 'app/pint.json.bak', 'phpstan.neon.php', 'routes/api.php']) assert.ok(!patron.test(f), f);
+  // Segunda vez no cambia nada.
+  assert.strictEqual(w.aplicarHookify(proyecto, laravel, settings).cambios.length, 0);
+  // Un perfil sin reglas retira las de wildev-ai y deja las ajenas.
+  const r3 = w.aplicarHookify(proyecto, w.resolverPerfiles(['nucleo']), settings);
+  assert.strictEqual(r3.retiradas, laravel.hookify.length);
+  assert.ok(fs.existsSync(path.join(proyecto, '.claude', 'hookify.mia.local.md')));
+  assert.strictEqual(settings.env.ECC_HOOKIFY_ALLOW_TRACKED, '1'); // queda la regla ajena
+});

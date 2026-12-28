@@ -39,9 +39,13 @@ Quedan activos, entre otros, la protección de configuración de linters, la rev
 | Reinstalar fallaba: ECC se niega a actualizar hooks que ve modificados por la integración | Resuelto en 0.1.1: `integrar.js preparar-ecc` devuelve sus hooks a la forma original antes de reinstalar |
 | gentle-ai genera una caché en `.atl/` en cada mensaje | Resuelto: la integración la agrega a `.gitignore` |
 | El aviso de PATH salía aunque los binarios sí estaban disponibles | Resuelto |
-| La protección de configuración de ECC no cubre `pint.json` ni `phpstan.neon` | Pendiente: proponerlo a ECC en vez de duplicar el hook |
+| La protección de configuración de ECC no cubre `pint.json` ni `phpstan.neon` | Resuelto en 0.4 con dos reglas de Hookify de ECC en el perfil `laravel` ([hookify/](hookify/README.md)); se retiran cuando ECC lo cubra |
 | Contexto pesado: el bloque de gentle-ai en `.claude/CLAUDE.md` pesa unos 99 KB, y ECC agrega 80 agentes, 164 skills y 99 comandos | Mejorado en 0.2: ECC se instala por piezas según el perfil (de unos 53 mil a 30 mil tokens). El bloque de gentle-ai sigue completo: sus módulos bajo demanda solo existen en instalación global y ahorraron cerca de un 7% |
 | `gentle-ai doctor` marca `gga` como faltante aunque el perfil no lo instala | Aviso esperado |
+
+## Reglas de Hookify
+
+Hookify ignora las reglas `hookify.*.local.md` que están en git, porque cualquiera con acceso al repo podría agregar una. Para que las reglas de wildev-ai funcionen en la nube viajan con el repo, así que wildev-ai pone `ECC_HOOKIFY_ALLOW_TRACKED=1` en `.claude/settings.json` cuando el perfil trae reglas. Eso también activa cualquier otra regla de Hookify que se suba al repo, así que conviene revisarlas en cada pull request. Las reglas de Hookify solo pueden bloquear o avisar; no ejecutan comandos.
 
 ## Avisos conocidos
 
