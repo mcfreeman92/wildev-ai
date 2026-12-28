@@ -102,6 +102,7 @@ paso "3/6 gentle-ai en el proyecto (método ODD, RDD, permisos, Engram)"
 node "$RAIZ/scripts/integrar.js" guardar-permisos --proyecto "$PROYECTO"
 
 paso "4/6 ECC en el proyecto (agentes, comandos, reglas, hooks)"
+node "$RAIZ/scripts/integrar.js" preparar-ecc --proyecto "$PROYECTO"
 (cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
   --modules "$MODULOS" --enable-hooks >/dev/null)
 (cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
@@ -113,10 +114,9 @@ node "$RAIZ/scripts/integrar.js" aplicar --proyecto "$PROYECTO" --perfiles "$PER
 paso "6/6 Verificación"
 node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"
 
-case ":${PATH_ORIGINAL}:" in
-  *":$BIN:"*) ;;
-  *) printf '\nAviso: %s no está en tu PATH. Los hooks llaman a gentle-ai y engram por su nombre.\nAgrega esta línea a tu ~/.bashrc o ~/.zshrc:\n  export PATH="%s:$PATH"\n' "$BIN" "$BIN" ;;
-esac
+if ! PATH="$PATH_ORIGINAL" command -v gentle-ai >/dev/null 2>&1 || ! PATH="$PATH_ORIGINAL" command -v engram >/dev/null 2>&1; then
+  printf '\nAviso: %s no está en tu PATH. Los hooks llaman a gentle-ai y engram por su nombre.\nAgrega esta línea a tu ~/.bashrc o ~/.zshrc:\n  export PATH="%s:$PATH"\n' "$BIN" "$BIN"
+fi
 
 cat <<FIN
 

@@ -32,7 +32,19 @@ Encontrados al instalar los tres en un proyecto Laravel de prueba el 28 de dicie
 
 Quedan activos, entre otros, la protección de configuración de linters, la revisión de calidad antes del commit, el bloqueo de `--no-verify`, el aviso antes de `git push` y el chequeo de salud de los servidores MCP.
 
+## Hallazgos de la prueba en un proyecto real (velox-backend, 28 dic 2026)
+
+| Hallazgo | Estado |
+| --- | --- |
+| Reinstalar fallaba: ECC se niega a actualizar hooks que ve modificados por la integración | Resuelto en 0.1.1: `integrar.js preparar-ecc` devuelve sus hooks a la forma original antes de reinstalar |
+| gentle-ai genera una caché en `.atl/` en cada mensaje | Resuelto: la integración la agrega a `.gitignore` |
+| El aviso de PATH salía aunque los binarios sí estaban disponibles | Resuelto |
+| La protección de configuración de ECC no cubre `pint.json` ni `phpstan.neon` | Pendiente: proponerlo a ECC en vez de duplicar el hook |
+| Contexto pesado: el bloque de gentle-ai en `.claude/CLAUDE.md` pesa unos 99 KB, y ECC agrega 80 agentes, 164 skills y 99 comandos | Pendiente fase 2: módulos bajo demanda de gentle-ai y curar ECC por stack |
+| `gentle-ai doctor` marca `gga` como faltante aunque el perfil no lo instala | Aviso esperado |
+
 ## Avisos conocidos
 
+- `.claude/ecc/install-state.json` y `.claude/mcp/engram.json` guardan rutas absolutas de la máquina donde se instaló. Son archivos de los instaladores originales y no afectan a los hooks; si cambias de carpeta, vuelve a correr `scripts/instalar.sh`.
 - `ecc doctor` marca `.claude/settings.json` como modificado. Es esperado: la integración lo ajusta.
 - La instalación de ECC trae sus 72 agentes, porque su instalador agrupa los agentes en un solo módulo. Curarlos por stack es trabajo de la fase 2.

@@ -28,6 +28,13 @@ test('quita la ruta absoluta que ECC incrusta en base64', () => {
   assert.strictEqual(w.hacerPortable('echo hola', ruta), 'echo hola');
 });
 
+test('deshacerPortable devuelve el comando que escribió ECC', () => {
+  const ruta = '/tmp/proyecto/.claude';
+  const b64 = Buffer.from(ruta).toString('base64');
+  const original = `node -e "var e=Buffer.from('${b64}','base64').toString('utf8');"`;
+  assert.strictEqual(w.deshacerPortable(w.hacerPortable(original, ruta), ruta), original);
+});
+
 test('el contrato se inserta una sola vez y se puede reemplazar', () => {
   const bloque1 = `${w.MARCA_INICIO}\nuno\n${w.MARCA_FIN}\n`;
   const bloque2 = `${w.MARCA_INICIO}\ndos\n${w.MARCA_FIN}\n`;

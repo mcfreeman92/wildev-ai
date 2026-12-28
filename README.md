@@ -70,7 +70,7 @@ npm test                                             # pruebas de la capa de int
 
 ## Plan
 
-- **Fase 1 (esta versión, 0.1.0):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
+- **Fase 1 (esta versión, 0.1.1):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
 - **Fase 2:** curar los agentes y skills de ECC para cargar solo los de tu stack, y conectar los revisores de ECC como evidencia dentro de las lentes de revisión de gentle-ai.
 - **Fase 3:** aprendizaje continuo de ECC (instincts) guardado en Engram y aprobado por ti, y escaneo de seguridad del propio entorno.
 - **Fase 4:** soporte para otros agentes (Codex, OpenCode), que gentle-ai y ECC ya manejan.

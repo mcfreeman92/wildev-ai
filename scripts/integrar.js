@@ -5,6 +5,7 @@
 //
 //   node scripts/integrar.js guardar-permisos --proyecto <dir>
 //   node scripts/integrar.js aplicar --proyecto <dir> --perfiles nucleo,laravel
+//   node scripts/integrar.js preparar-ecc --proyecto <dir>   (antes de reinstalar ECC)
 //   node scripts/integrar.js verificar --proyecto <dir>
 //
 // Solo usa Node (18+), sin dependencias.
@@ -100,6 +101,15 @@ function hacerPortable(comando, rutaClaude) {
   return comando.split(`Buffer.from('${b64}','base64').toString('utf8')`).join(RUTA_PORTABLE);
 }
 
+// Inverso de hacerPortable: antes de volver a correr el instalador de ECC hay que
+// devolver sus hooks a la forma que él escribió; si no, los ve "modificados" y se
+// niega a actualizarlos.
+function deshacerPortable(comando, rutaClaude) {
+  if (typeof comando !== 'string') return comando;
+  const b64 = Buffer.from(rutaClaude, 'utf8').toString('base64');
+  return comando.split(RUTA_PORTABLE).join(`Buffer.from('${b64}','base64').toString('utf8')`);
+}
+
 function recorrerComandos(hooks, funcion) {
   for (const lista of Object.values(hooks || {})) {
     for (const grupo of lista || []) {
@@ -125,6 +135,23 @@ function agregarHooksNube(hooks) {
   hooks.SessionStart.unshift({ matcher: 'startup|resume', hooks: [{ type: 'command', command: CMD_SYNC_IMPORTAR, timeout: 30 }] });
   hooks.Stop = hooks.Stop || [];
   hooks.Stop.push({ matcher: '', hooks: [{ type: 'command', command: CMD_SYNC_EXPORTAR, timeout: 30, async: true }] });
+}
+
+// ---------- cachés que no deben subirse ----------
+// gentle-ai regenera su registro de skills en .atl/ en cada mensaje (lo llama con
+// --no-gitignore). Es una caché local, así que la dejamos fuera del repo.
+
+const IGNORAR = ['.atl/'];
+
+function ignorarCaches(proyecto) {
+  const ruta = path.join(proyecto, '.gitignore');
+  const actual = fs.existsSync(ruta) ? fs.readFileSync(ruta, 'utf8') : '';
+  const lineas = actual.split(/\r?\n/).map((l) => l.trim());
+  const faltan = IGNORAR.filter((p) => !lineas.includes(p) && !lineas.includes(`/${p}`));
+  if (!faltan.length) return false;
+  const bloque = `${actual && !actual.endsWith('\n') ? '\n' : ''}\n# wildev-ai: cachés generadas\n${faltan.join('\n')}\n`;
+  fs.writeFileSync(ruta, actual + bloque);
+  return true;
 }
 
 // ---------- choque 3: reglas que se contradicen en CLAUDE.md ----------
@@ -229,6 +256,7 @@ function aplicar(proyecto, nombresPerfiles) {
   escribirJson(r.settings, settings);
 
   if (mcpPortable(proyecto)) cambios.push('Engram declarado en .mcp.json sin ruta absoluta');
+  if (ignorarCaches(proyecto)) cambios.push('cachés generadas (.atl/) agregadas a .gitignore');
 
   const claudeMd = fs.existsSync(r.claudeMd) ? fs.readFileSync(r.claudeMd, 'utf8') : '';
   fs.writeFileSync(r.claudeMd, insertarContrato(claudeMd, contrato(perfil)));
@@ -284,6 +312,15 @@ function principal(argv) {
     guardarPermisos(proyecto);
     return 0;
   }
+  if (sub === 'preparar-ecc') {
+    const r = rutas(proyecto);
+    const settings = leerJson(r.settings);
+    if (settings && settings.hooks) {
+      recorrerComandos(settings.hooks, (c) => deshacerPortable(c, path.resolve(r.claude)));
+      escribirJson(r.settings, settings);
+    }
+    return 0;
+  }
   if (sub === 'aplicar') {
     const perfiles = opcion(args, 'perfiles', 'nucleo').split(',').map((s) => s.trim()).filter(Boolean);
     const { cambios } = aplicar(proyecto, perfiles);
@@ -315,6 +352,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  combinarPermisos, hacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
-  guardarPermisos, mcpPortable, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+  combinarPermisos, hacerPortable, deshacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
+  guardarPermisos, mcpPortable, ignorarCaches, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
 };

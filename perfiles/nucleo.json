@@ -36,7 +36,8 @@
       "stop:desktop-notify": "no aplica en sesiones en la nube",
       "pre:bash:gateguard-fact-force": "ODD ya exige explorar antes de actuar; este gate duplica turnos",
       "pre:bash:tmux-reminder": "en la nube no hay tmux",
-      "pre:bash:auto-tmux-dev": "reescribe comandos para usar tmux, que no hay en la nube"
+      "pre:bash:auto-tmux-dev": "reescribe comandos para usar tmux, que no hay en la nube",
+      "pre:powershell:gateguard-fact-force": "mismo gate que en Bash, para PowerShell"
     },
     "entorno": {
       "ECC_SESSION_START_CONTEXT": "off"
