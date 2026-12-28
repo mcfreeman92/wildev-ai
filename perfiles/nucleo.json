@@ -81,5 +81,13 @@
   "nube": {
     "engramGitSync": true
   },
-  "atribucion": "claude"
+  "atribucion": "claude",
+  "codex": {
+    "roles": [
+      "explorer",
+      "reviewer",
+      "docs_researcher"
+    ],
+    "nota": "roles de subagente de ECC para Codex (.codex/agents/*.toml); gentle-ai usa explorer como odd-explorer y reviewer como odd-verify"
+  }
 }

@@ -3,7 +3,7 @@
 # dentro de un proyecto, y luego aplica la capa de integración.
 #
 # Uso:
-#   scripts/instalar.sh [--proyecto DIR] [--perfiles nucleo,laravel] [--solo-plan]
+#   scripts/instalar.sh [--proyecto DIR] [--perfiles nucleo,laravel] [--agentes claude-code,codex] [--solo-plan]
 #   scripts/instalar.sh --solo-binarios      (solo compila gentle-ai y engram)
 #
 # Requisitos: git, node 18+, npm y go 1.25+ (go solo si gentle-ai o engram no
@@ -17,6 +17,7 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROYECTO="$PWD"
 PERFILES="nucleo"
+AGENTES_IA="claude-code"
 SOLO_PLAN=0
 SOLO_BINARIOS=0
 CACHE="${WILDEV_CACHE:-$HOME/.cache/wildev-ai}"
@@ -26,6 +27,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --proyecto) PROYECTO="$2"; shift 2 ;;
     --perfiles|--perfil) PERFILES="$2"; shift 2 ;;
+    --agentes|--agente) AGENTES_IA="$2"; shift 2 ;;
     --solo-plan) SOLO_PLAN=1; shift ;;
     --solo-binarios) SOLO_BINARIOS=1; shift ;;
     -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
@@ -35,6 +37,10 @@ done
 
 PROYECTO="$(cd "$PROYECTO" && pwd)"
 PATH_ORIGINAL="$PATH"
+usa() { case ",$AGENTES_IA," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+for a in ${AGENTES_IA//,/ }; do
+  case "$a" in claude-code|codex) ;; *) echo "agente no soportado todavía: $a (usa claude-code y/o codex)" >&2; exit 2 ;; esac
+done
 paso() { printf '\n==> %s\n' "$*"; }
 falla() { printf 'wildev-ai: %s\n' "$*" >&2; exit 1; }
 
@@ -54,7 +60,7 @@ AGENTES="$(campo 'p.ecc.agentes')"
 SKILLS="$(campo 'p.ecc.skills')"
 REGLAS="$(campo 'p.ecc.reglas.lenguajes')"
 
-echo "wildev-ai · proyecto: $PROYECTO · perfiles: $PERFILES"
+echo "wildev-ai · proyecto: $PROYECTO · perfiles: $PERFILES · agentes: $AGENTES_IA"
 echo "  gentle-ai $(pin gentle-ai commit | cut -c1-12): componentes $COMPONENTES, persona $PERSONA"
 echo "  engram    $(pin engram commit | cut -c1-12)"
 echo "  ECC       $(pin ecc commit | cut -c1-12): módulos $MODULOS"
@@ -100,32 +106,48 @@ traer ecc
 (cd "$CACHE/ecc" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null)
 
 paso "3/6 gentle-ai en el proyecto (método ODD, RDD, permisos, Engram)"
-(cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
-  gentle-ai install --agent claude-code --scope workspace \
-  --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
-node "$RAIZ/scripts/integrar.js" guardar-permisos --proyecto "$PROYECTO"
+if usa claude-code; then
+  (cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
+    gentle-ai install --agent claude-code --scope workspace \
+    --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
+  node "$RAIZ/scripts/integrar.js" guardar-permisos --proyecto "$PROYECTO"
+fi
+if usa codex; then
+  (cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
+    gentle-ai install --agent codex --scope workspace \
+    --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
+fi
 
 paso "4/6 ECC en el proyecto (hooks por su instalador; agentes, comandos, skills y reglas según el perfil)"
-node "$RAIZ/scripts/integrar.js" preparar-ecc --proyecto "$PROYECTO"
-# Una instalación anterior de ECC con módulos que el perfil ya no usa (por ejemplo
-# los 72 agentes de agents-core) se retira primero con el desinstalador de ECC.
-ESTADO_ECC="$PROYECTO/.claude/ecc/install-state.json"
-if [ -f "$ESTADO_ECC" ] && node -e "
-  const s=require(process.argv[1]); const quiero=process.argv[2].split(',');
-  const hay=(s.resolution&&s.resolution.selectedModules)||[];
-  process.exit(hay.some((m)=>!quiero.includes(m))?0:1)" "$ESTADO_ECC" "$MODULOS"; then
-  echo "retirando módulos de ECC que el perfil ya no usa (desinstalador de ECC)"
-  (cd "$PROYECTO" && node "$CACHE/ecc/scripts/uninstall.js" --target claude-project >/dev/null)
+if usa claude-code; then
+  node "$RAIZ/scripts/integrar.js" preparar-ecc --proyecto "$PROYECTO"
+  # Una instalación anterior de ECC con módulos que el perfil ya no usa (por ejemplo
+  # los 72 agentes de agents-core) se retira primero con el desinstalador de ECC.
+  ESTADO_ECC="$PROYECTO/.claude/ecc/install-state.json"
+  if [ -f "$ESTADO_ECC" ] && node -e "
+    const s=require(process.argv[1]); const quiero=process.argv[2].split(',');
+    const hay=(s.resolution&&s.resolution.selectedModules)||[];
+    process.exit(hay.some((m)=>!quiero.includes(m))?0:1)" "$ESTADO_ECC" "$MODULOS"; then
+    echo "retirando módulos de ECC que el perfil ya no usa (desinstalador de ECC)"
+    (cd "$PROYECTO" && node "$CACHE/ecc/scripts/uninstall.js" --target claude-project >/dev/null)
+  fi
+  (cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
+    --modules "$MODULOS" --enable-hooks >/dev/null)
+  node "$RAIZ/scripts/integrar.js" copiar-ecc --proyecto "$PROYECTO" --perfiles "$PERFILES" --ecc "$CACHE/ecc"
 fi
-(cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
-  --modules "$MODULOS" --enable-hooks >/dev/null)
-node "$RAIZ/scripts/integrar.js" copiar-ecc --proyecto "$PROYECTO" --perfiles "$PERFILES" --ecc "$CACHE/ecc"
+# Para Codex, las skills y los roles de ECC se copian en el paso 5.
 
 paso "5/6 Integración wildev-ai"
-node "$RAIZ/scripts/integrar.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES"
+if usa claude-code; then
+  node "$RAIZ/scripts/integrar.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES"
+fi
+if usa codex; then
+  node "$RAIZ/scripts/integrar-codex.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES" --ecc "$CACHE/ecc"
+fi
 
 paso "6/6 Verificación"
-node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"
+if usa claude-code; then node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"; fi
+if usa codex; then node "$RAIZ/scripts/integrar-codex.js" verificar --proyecto "$PROYECTO"; fi
 echo
 echo "Escaneo de seguridad de la configuración (AgentShield):"
 if [ "${WILDEV_SIN_ESCANEO:-0}" = 1 ]; then
@@ -138,9 +160,11 @@ else
   bash "$RAIZ/scripts/escanear.sh" --proyecto "$PROYECTO" --guardar-base \
     || echo "Aviso: no pude correr AgentShield (¿sin conexión a npm?). Corre scripts/escanear.sh más tarde."
 fi
-echo
-echo "Contexto que se carga al abrir el proyecto (aproximado):"
-node "$RAIZ/scripts/medir-contexto.js" --proyecto "$PROYECTO"
+if usa claude-code; then
+  echo
+  echo "Contexto que se carga al abrir el proyecto en Claude Code (aproximado):"
+  node "$RAIZ/scripts/medir-contexto.js" --proyecto "$PROYECTO"
+fi
 
 if ! PATH="$PATH_ORIGINAL" command -v gentle-ai >/dev/null 2>&1 || ! PATH="$PATH_ORIGINAL" command -v engram >/dev/null 2>&1; then
   printf '\nAviso: %s no está en tu PATH. Los hooks llaman a gentle-ai y engram por su nombre.\nAgrega esta línea a tu ~/.bashrc o ~/.zshrc:\n  export PATH="%s:$PATH"\n' "$BIN" "$BIN"

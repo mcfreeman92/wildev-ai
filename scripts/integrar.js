@@ -67,6 +67,7 @@ function combinarPerfiles(a, b) {
       entorno: { ...(ea.entorno || {}), ...(eb.entorno || {}) },
     },
     hookify: unicos([...(a.hookify || []), ...(b.hookify || [])]),
+    codex: { roles: unicos([...((a.codex || {}).roles || []), ...((b.codex || {}).roles || [])]) },
     nube: { ...(a.nube || {}), ...(b.nube || {}) },
     atribucion: b.atribucion || a.atribucion || 'ninguna',
   };
@@ -185,17 +186,16 @@ function planEcc(perfil, raizEcc) {
   return { plan, falta };
 }
 
-function copiarEcc(proyecto, perfil, raizEcc) {
-  const r = rutas(proyecto);
-  const rutaRegistro = path.join(r.claude, 'wildev', 'ecc-copiados.json');
+// Copia pares [origen, destino relativo a base] llevando un registro con el sha256 de
+// lo que copió: no pisa archivos ajenos y retira lo que ya no se pide si nadie lo cambió.
+function copiarConRegistro(base, plan, rutaRegistro, origenNombre = 'ECC') {
   const previo = (leerJson(rutaRegistro, {}) || {}).archivos || {};
-  const { plan, falta } = planEcc(perfil, raizEcc);
   const nuevos = {};
   const conservados = [];
   const omitidos = [];
 
   for (const [origen, rel] of plan) {
-    const destino = path.join(r.claude, rel);
+    const destino = path.join(base, rel);
     if (fs.existsSync(destino)) {
       const actual = sha256(destino);
       const eraNuestro = previo[rel] && previo[rel] === actual;
@@ -207,23 +207,29 @@ function copiarEcc(proyecto, perfil, raizEcc) {
     nuevos[rel] = sha256(destino);
   }
 
-  // Retira lo que copiamos antes y el perfil ya no pide, si nadie lo cambió.
   let retirados = 0;
   for (const [rel, hash] of Object.entries(previo)) {
     if (nuevos[rel]) continue;
-    const destino = path.join(r.claude, rel);
+    const destino = path.join(base, rel);
     if (!fs.existsSync(destino)) continue;
     if (sha256(destino) !== hash) { conservados.push(rel); continue; }
     fs.unlinkSync(destino);
     retirados += 1;
     let dir = path.dirname(destino);
-    while (dir.startsWith(r.claude) && dir !== r.claude && fs.readdirSync(dir).length === 0) {
+    while (dir.startsWith(base) && dir !== base && fs.readdirSync(dir).length === 0) {
       fs.rmdirSync(dir); dir = path.dirname(dir);
     }
   }
 
-  escribirJson(rutaRegistro, { origen: 'ECC', archivos: nuevos });
-  return { copiados: Object.keys(nuevos).length, retirados, omitidos, conservados, falta };
+  escribirJson(rutaRegistro, { origen: origenNombre, archivos: nuevos });
+  return { copiados: Object.keys(nuevos).length, retirados, omitidos, conservados };
+}
+
+function copiarEcc(proyecto, perfil, raizEcc) {
+  const r = rutas(proyecto);
+  const { plan, falta } = planEcc(perfil, raizEcc);
+  const res = copiarConRegistro(r.claude, plan, path.join(r.claude, 'wildev', 'ecc-copiados.json'));
+  return { ...res, falta };
 }
 
 // ---------- reglas de Hookify propias ----------
@@ -532,5 +538,5 @@ if (require.main === module) {
 
 module.exports = {
   combinarPermisos, hacerPortable, deshacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
-  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, verificadores, aplicarHookify, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, copiarConRegistro, archivosDe, leerJson, escribirJson, unicos, sha256, RAIZ_WILDEV, verificadores, aplicarHookify, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
 };

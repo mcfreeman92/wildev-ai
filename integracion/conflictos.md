@@ -43,6 +43,24 @@ Quedan activos, entre otros, la protección de configuración de linters, la rev
 | Contexto pesado: el bloque de gentle-ai en `.claude/CLAUDE.md` pesa unos 99 KB, y ECC agrega 80 agentes, 164 skills y 99 comandos | Mejorado en 0.2: ECC se instala por piezas según el perfil (de unos 53 mil a 30 mil tokens). El bloque de gentle-ai sigue completo: sus módulos bajo demanda solo existen en instalación global y ahorraron cerca de un 7% |
 | `gentle-ai doctor` marca `gga` como faltante aunque el perfil no lo instala | Aviso esperado |
 
+## Codex (0.6)
+
+Probado con Codex 0.180 en `ejemplos/laravel`, mirando con `codex debug prompt-input` lo que de verdad le llega al modelo.
+
+| Choque | Solución |
+| --- | --- |
+| gentle-ai instala sus instrucciones en `.codex/AGENTS.md`, que Codex no lee | Se copian al `AGENTS.md` del repositorio, en un bloque marcado con el contrato para Codex |
+| Codex corta el `AGENTS.md` del proyecto en 32 KB; gentle-ai pesa unos 100 KB | `project_doc_max_bytes = 262144` en `.codex/config.toml` |
+| `.codex/config.toml` trae rutas absolutas (instrucciones de Engram y el binario `engram`) | Rutas relativas a `.codex/` (así las resuelve Codex) y `engram` por su nombre |
+| ECC para Codex se instala en `~/.codex` (plugin o sincronización), no por proyecto | Se copian por proyecto las piezas que ECC documenta para Codex: skills en `.agents/skills/` y roles en `.codex/agents/` |
+| Codex no tiene hooks por proyecto para Engram Git Sync | El contrato pide `engram sync` antes de subir el trabajo |
+
+Hallazgo para gentle-ai, sin cambiar: su `model_instructions_file` reemplaza las instrucciones de base de Codex por el protocolo de Engram (con el proyecto marcado como confiable, el "You are Codex..." desaparece del prompt). wildev-ai lo deja como lo instala gentle-ai.
+
+## OpenCode
+
+Pendiente. Con `--scope workspace`, gentle-ai escribe los agentes, Engram y los permisos de OpenCode en `~/.config/opencode/opencode.json` (global), y deja su `AGENTS.md`, skills y plugins en `<proyecto>/.config/opencode/`, una carpeta que OpenCode no lee (lee `opencode.json` y `.opencode/`). ECC tampoco tiene destino por proyecto para OpenCode: su plugin se instala en `~/.config/opencode` y hay que compilarlo. Además, el instalador de gentle-ai exige que `opencode --version` funcione.
+
 ## Reglas de Hookify
 
 Hookify ignora las reglas `hookify.*.local.md` que están en git, porque cualquiera con acceso al repo podría agregar una. Para que las reglas de wildev-ai funcionen en la nube viajan con el repo, así que wildev-ai pone `ECC_HOOKIFY_ALLOW_TRACKED=1` en `.claude/settings.json` cuando el perfil trae reglas. Eso también activa cualquier otra regla de Hookify que se suba al repo, así que conviene revisarlas en cada pull request. Las reglas de Hookify solo pueden bloquear o avisar; no ejecutan comandos.

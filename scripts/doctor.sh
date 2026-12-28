@@ -8,7 +8,8 @@ CACHE="${WILDEV_CACHE:-$HOME/.cache/wildev-ai}"
 estado=0
 
 echo "== wildev-ai"
-node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO" || estado=1
+if [ -d "$PROYECTO/.claude/wildev" ]; then node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO" || estado=1; fi
+if [ -d "$PROYECTO/.codex/wildev" ]; then node "$RAIZ/scripts/integrar-codex.js" verificar --proyecto "$PROYECTO" || estado=1; fi
 
 echo; echo "== binarios"
 for b in gentle-ai engram; do

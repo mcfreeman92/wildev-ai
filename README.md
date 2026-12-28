@@ -30,6 +30,7 @@ wildev-ai está basado en estos proyectos y es compatible con ellos, pero no es 
 
 7. **Aprende contigo, no a tus espaldas.** El observador automático de ECC queda apagado: guarda fuera del repo (en la nube se pierde) y corre otro Claude en segundo plano que gasta los límites de tu plan. Con `/learn-eval` de ECC, Claude propone qué aprendió, busca si ya lo sabía y te pide confirmación; lo que apruebas se guarda en Engram y viaja con el repo.
 8. **Revisa la seguridad de la configuración.** Al instalar, [AgentShield](https://github.com/affaan-m/agentshield) (de Affaan Mustafa) escanea `.claude/`, `CLAUDE.md` y `.mcp.json` y guarda una base; el diagnóstico avisa de lo que aparezca después. Qué marca recién instalado y por qué: [integracion/seguridad.md](integracion/seguridad.md).
+9. **También para Codex.** Con `--agentes claude-code,codex`, el mismo proyecto queda listo para Codex con las instrucciones de gentle-ai, Engram y las skills de ECC. Ver [Codex](#codex).
 
 Detalle de cada choque y su solución: [integracion/conflictos.md](integracion/conflictos.md).
 
@@ -58,6 +59,8 @@ git clone https://github.com/mcfreeman92/wildev-ai ~/wildev-ai
 ~/wildev-ai/scripts/instalar.sh --proyecto /ruta/a/tu/proyecto --perfiles laravel
 ```
 
+Para usar también Codex en el mismo proyecto, agrega `--agentes claude-code,codex` (o solo `codex`). Ver [Codex](#codex).
+
 Para ver qué se instalaría sin cambiar nada:
 
 ```bash
@@ -75,6 +78,19 @@ Perfiles disponibles (se pueden combinar con comas, por ejemplo `laravel,vue`):
 | `movil` | React Native, Android (Kotlin) e iOS (Swift) |
 
 Después de instalar, revisa los cambios con `git status` y súbelos cuando quieras.
+
+### Codex
+
+Con `--agentes codex`, gentle-ai instala su parte para Codex (`gentle-ai install --agent codex --scope workspace`) y wildev-ai arregla lo que impide usarla por proyecto:
+
+- gentle-ai deja sus instrucciones en `.codex/AGENTS.md`, pero Codex solo lee el `AGENTS.md` del repositorio. wildev-ai las copia ahí, junto con un contrato para Codex, dentro de un bloque marcado que no toca el resto del archivo.
+- Codex corta ese archivo en 32 KB y las instrucciones de gentle-ai pesan unos 100 KB, así que se sube el límite (`project_doc_max_bytes`) en `.codex/config.toml`.
+- Las rutas absolutas de `.codex/config.toml` pasan a relativas, y Engram se llama por su nombre.
+- De ECC se copian tal cual las skills del perfil a `.agents/skills/` (la versión para Codex cuando ECC la tiene) y sus roles `explorer`, `reviewer` y `docs_researcher` a `.codex/agents/`. El contrato usa `explorer` y `reviewer` cuando gentle-ai pide un explorador o un verificador.
+
+Codex solo aplica `.codex/config.toml` en proyectos marcados como confiables; te lo pregunta la primera vez. Comprobado con Codex 0.180 (`codex debug prompt-input`): ve el contrato, las instrucciones completas de gentle-ai, el protocolo de Engram y las skills de ECC.
+
+Dos diferencias con Claude Code: Codex no tiene hooks por proyecto, así que la memoria se lleva al repo con `engram sync` antes de subir el trabajo; y gentle-ai también deja en tu `~/.codex` un hook de refresco de skills y su telemetría, que no viajan con el repo.
 
 ### En la nube (Claude Code en la web)
 
@@ -101,7 +117,7 @@ scripts/probar-ejemplo.sh laravel                    # instalación completa en 
 - **Fase 1 (0.1):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
-- **Fase 4:** soporte para otros agentes (Codex, OpenCode), que gentle-ai y ECC ya manejan.
+- **Fase 4 (0.6):** Codex en el mismo proyecto. OpenCode queda pendiente: ver [integracion/conflictos.md](integracion/conflictos.md#opencode).
 
 ## Autoría
 
