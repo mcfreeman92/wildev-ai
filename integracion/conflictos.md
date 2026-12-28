@@ -1,6 +1,6 @@
 # Choques entre gentle-ai, Engram y ECC
 
-Encontrados al instalar los tres en un proyecto Laravel de prueba el 28 de diciembre de 2026, con los commits de `upstream.lock.json`. Cada uno lo resuelve `scripts/integrar.js`.
+Encontrados al instalar los tres en un proyecto Laravel de prueba el 28 de diciembre de 2026, con los commits de `upstream.lock.json`. Se pueden reproducir con `scripts/probar-ejemplo.sh laravel`. Cada uno lo resuelve `scripts/integrar.js`.
 
 | # | Choque | Causa | Solución en wildev-ai |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Encontrados al instalar los tres en un proyecto Laravel de prueba el 28 de dicie
 | Flujo | ODD para todo | `/plan` → TDD → revisión | ODD manda; los comandos de ECC son herramientas dentro de ODD |
 | Planes | Documento `odd/tasks/<feature>.md` solo en tareas grandes | Plan antes de construir | `/plan` solo en tareas grandes y su resultado va al documento de ODD |
 | Delegación | Solo con una de 4 razones | Especialista "lo antes posible" | Razones de gentle-ai; si hay razón, se usa el especialista de ECC |
-| Revisión | RDD por riesgo, lentes 4R | `/code-review` y revisores por lenguaje | RDD decide la profundidad; los revisores de ECC aportan evidencia |
+| Revisión | RDD por riesgo, lentes 4R que corre su binario; verificador independiente solo para riesgos altos | `/code-review` y revisores por lenguaje | RDD sin cambios; los revisores de ECC hacen de verificador independiente cuando gentle-ai lo pide (ver `verificadores.json`) |
 | Memoria | Engram | Resúmenes de sesión, instincts, memory vault | Solo Engram; los hooks de memoria de ECC se desactivan |
 | Atribución | La persona pide no añadir atribución de IA | No opina | Con `atribucion: claude` en el perfil, los commits llevan `Co-Authored-By: Claude` |
 
@@ -32,7 +32,7 @@ Encontrados al instalar los tres en un proyecto Laravel de prueba el 28 de dicie
 
 Quedan activos, entre otros, la protección de configuración de linters, la revisión de calidad antes del commit, el bloqueo de `--no-verify`, el aviso antes de `git push` y el chequeo de salud de los servidores MCP.
 
-## Hallazgos de la prueba en un proyecto real (velox-backend, 28 dic 2026)
+## Hallazgos de la segunda prueba (proyecto Laravel, 28 dic 2026)
 
 | Hallazgo | Estado |
 | --- | --- |

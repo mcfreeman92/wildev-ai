@@ -137,3 +137,17 @@ test('medir-contexto cuenta listas y reglas sin "paths" como siempre cargadas', 
   assert.strictEqual(r.reglasPorRutaArchivos, 1);
   assert.strictEqual(r.agentes, 1);
 });
+
+test('la tabla de verificadores solo nombra agentes instalados', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-'));
+  const agentes = path.join(dir, '.claude', 'agents');
+  fs.mkdirSync(agentes, { recursive: true });
+  for (const a of ['php-reviewer', 'security-reviewer', 'code-reviewer']) fs.writeFileSync(path.join(agentes, `${a}.md`), a);
+  const t = w.verificadores(w.resolverPerfiles(['laravel']), path.join(dir, '.claude'));
+  assert.ok(t.includes('`php-reviewer`'));
+  assert.ok(t.includes('`security-reviewer`'));
+  assert.ok(t.includes('`code-reviewer` (database-reviewer no está instalado)'));
+  assert.ok(!t.includes('vue-reviewer'));
+  const vacio = w.verificadores(w.resolverPerfiles(['nucleo']), path.join(os.tmpdir(), 'no-existe'));
+  assert.ok(vacio.includes('el verificador genérico de gentle-ai'));
+});

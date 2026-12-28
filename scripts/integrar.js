@@ -244,7 +244,30 @@ function ignorarCaches(proyecto) {
 
 // ---------- choque 3: reglas que se contradicen en CLAUDE.md ----------
 
-function contrato(perfil) {
+// Tabla de verificadores según los agentes de ECC que de verdad quedaron instalados.
+function verificadores(perfil, claudeDir) {
+  const t = leerJson(path.join(RAIZ_WILDEV, 'integracion', 'verificadores.json'), null);
+  if (!t) return '';
+  // Con la carpeta .claude a mano, manda lo que de verdad quedó instalado.
+  const instalado = (a) => (claudeDir
+    ? fs.existsSync(path.join(claudeDir, 'agents', `${a}.md`))
+    : (perfil.ecc.agentes || []).includes(a));
+  const porDefecto = instalado(t.porDefecto) ? `\`${t.porDefecto}\`` : 'el verificador genérico de gentle-ai';
+  const filasRiesgo = Object.entries(t.porRiesgo).map(([n, r]) => {
+    let agente;
+    if (r.agente === '@lenguaje') agente = 'el revisor del lenguaje del cambio';
+    else if (instalado(r.agente)) agente = `\`${r.agente}\``;
+    else agente = `${porDefecto} (${r.agente} no está instalado)`;
+    return `  - Riesgo (${n}) ${r.tema}: ${agente}.`;
+  });
+  const lenguajes = t.porLenguaje.filter((l) => instalado(l.agente));
+  const filasLenguaje = lenguajes.map((l) => `  - ${l.archivos}: \`${l.agente}\``);
+  return ['- Tabla de quién verifica, según el riesgo que nombra el cambio:', ...filasRiesgo,
+    '- Revisor del lenguaje, según los archivos que cambian (si mezclan lenguajes, el del archivo con más riesgo):',
+    ...filasLenguaje, `  - ${filasLenguaje.length ? 'otros archivos' : 'cualquier archivo'}: ${porDefecto}`].join('\n');
+}
+
+function contrato(perfil, claudeDir) {
   let texto = fs.readFileSync(path.join(RAIZ_WILDEV, 'integracion', 'CONTRATO.md'), 'utf8');
   const atribucion = perfil.atribucion === 'claude'
     ? fs.readFileSync(path.join(RAIZ_WILDEV, 'integracion', 'atribucion-claude.md'), 'utf8').trim()
@@ -252,6 +275,7 @@ function contrato(perfil) {
   texto = texto
     .replace('{{PERFILES}}', (perfil.nombres || []).join(', ') || 'nucleo')
     .replace('{{ATRIBUCION}}', atribucion)
+    .replace('{{VERIFICADORES}}', verificadores(perfil, claudeDir))
     .replace('{{HOOKS_DESACTIVADOS}}', Object.entries(perfil.ecc.hooksDesactivados || {})
       .map(([id, razon]) => `- \`${id}\`: ${razon}`).join('\n') || '- ninguno');
   return `${MARCA_INICIO}\n${texto.trim()}\n${MARCA_FIN}\n`;
@@ -347,7 +371,7 @@ function aplicar(proyecto, nombresPerfiles) {
   if (ignorarCaches(proyecto)) cambios.push('cachés generadas (.atl/) agregadas a .gitignore');
 
   const claudeMd = fs.existsSync(r.claudeMd) ? fs.readFileSync(r.claudeMd, 'utf8') : '';
-  fs.writeFileSync(r.claudeMd, insertarContrato(claudeMd, contrato(perfil)));
+  fs.writeFileSync(r.claudeMd, insertarContrato(claudeMd, contrato(perfil, r.claude)));
   cambios.push('contrato de integración agregado a .claude/CLAUDE.md');
 
   const lock = leerJson(path.join(RAIZ_WILDEV, 'upstream.lock.json'), {});
@@ -382,6 +406,13 @@ function verificar(proyecto) {
   const md = fs.existsSync(r.claudeMd) ? fs.readFileSync(r.claudeMd, 'utf8') : '';
   ok(md.includes(MARCA_INICIO) && md.includes(MARCA_FIN), 'contrato de integración presente en .claude/CLAUDE.md');
   ok(md.includes('<!-- gentle-ai:'), 'instrucciones de gentle-ai presentes en .claude/CLAUDE.md');
+  const inicioTabla = md.indexOf('Tabla de quién verifica');
+  if (inicioTabla >= 0) {
+    const tabla = md.slice(inicioTabla, md.indexOf('\n- Si el agente indicado', inicioTabla));
+    const nombrados = unicos([...tabla.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]));
+    const faltan = nombrados.filter((a) => !fs.existsSync(path.join(r.claude, 'agents', `${a}.md`)));
+    ok(faltan.length === 0, `los verificadores de ECC nombrados en el contrato están instalados${faltan.length ? ` (faltan: ${faltan.join(', ')})` : ''}`);
+  }
   ok(fs.existsSync(path.join(r.claude, 'ecc', 'install-state.json')), 'ECC instalado en el proyecto');
   return resultados;
 }
@@ -452,5 +483,5 @@ if (require.main === module) {
 
 module.exports = {
   combinarPermisos, hacerPortable, deshacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
-  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, verificadores, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
 };

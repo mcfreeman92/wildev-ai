@@ -1,0 +1,20 @@
+{
+  "descripcion": "Qué agente de ECC hace de verificador independiente (worker odd-verify de gentle-ai) según el riesgo alto que nombre el cambio. gentle-ai decide cuándo hay verificador; esta tabla solo decide quién. Las lentes de RDD no se tocan: en Claude Code las corre el binario de gentle-ai.",
+  "porRiesgo": {
+    "1": { "tema": "datos o efectos irreversibles (migraciones, datos guardados)", "agente": "database-reviewer" },
+    "2": { "tema": "seguridad (auth, permisos, credenciales, secretos)", "agente": "security-reviewer" },
+    "3": { "tema": "contratos que otros consumen (API pública, formatos)", "agente": "@lenguaje" },
+    "4": { "tema": "concurrencia (locks, carreras, orden asíncrono)", "agente": "@lenguaje" },
+    "5": { "tema": "entrega o entorno (instaladores, CI, despliegue, dependencias)", "agente": "code-reviewer" },
+    "6": { "tema": "ninguna prueba detectaría una regresión", "agente": "@lenguaje" }
+  },
+  "porLenguaje": [
+    { "archivos": "*.php", "agente": "php-reviewer" },
+    { "archivos": "*.vue", "agente": "vue-reviewer" },
+    { "archivos": "*.tsx, *.jsx", "agente": "react-reviewer" },
+    { "archivos": "*.ts, *.js, *.mjs, *.cjs", "agente": "typescript-reviewer" },
+    { "archivos": "*.kt, *.kts", "agente": "kotlin-reviewer" },
+    { "archivos": "*.swift", "agente": "swift-reviewer" }
+  ],
+  "porDefecto": "code-reviewer"
+}

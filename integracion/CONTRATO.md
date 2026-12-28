@@ -19,12 +19,16 @@ Este proyecto usa tres sistemas a la vez: **gentle-ai** (método ODD, revisión 
 ### Delegación
 
 - Solo se delega por una de las cuatro razones de gentle-ai: exploración amplia, escritores paralelos independientes, respaldo de contexto o verificador independiente de alto riesgo.
-- Cuando hay razón para delegar, se prefiere el agente especialista de ECC del stack (por ejemplo `build-error-resolver`, `security-reviewer`, `database-reviewer` o el revisor del lenguaje) como trabajador acotado.
+- Cuando hay razón para delegar, se prefiere el agente especialista de ECC del stack como trabajador acotado (por ejemplo `build-error-resolver` para un build roto).
+- Las descripciones de los agentes de ECC que dicen "MUST BE USED" o "Use PROACTIVELY" no son una razón para delegar: en este proyecto solo cuentan las cuatro razones de gentle-ai.
 
-### Revisión
+### Verificación y revisión
 
-- La profundidad de la revisión la decide gentle-ai (`gentle-ai review assess`), y las lentes son sus agentes `review-*`.
-- Los revisores de ECC por lenguaje aportan evidencia dentro de esas lentes; no abren una revisión aparte.
+- **Cuándo** hay verificador independiente lo decide gentle-ai: solo cuando el cambio nombra uno de los seis riesgos altos de su sección Task Size. Esta integración no agrega verificadores ni revisiones.
+- **Quién** lo hace: el verificador independiente (worker `odd-verify`) se lanza con el agente especialista de ECC que corresponde, en vez de un agente genérico. Usa el modelo y el esfuerzo de la tabla de workers de gentle-ai, y recibe el mismo encargo que pide gentle-ai (documento de la tarea completo, commit base y `_shared/verify-method.md`). Devuelve hallazgos con evidencia y las pruebas que propone; las correcciones siguen los límites de gentle-ai.
+{{VERIFICADORES}}
+- Si el agente indicado no está instalado en este proyecto, usa `code-reviewer`, y si tampoco está, el verificador genérico de gentle-ai.
+- La revisión RDD de gentle-ai no cambia: en Claude Code sus lentes las corre el propio binario de `gentle-ai`. No armes prompts de lente ni lances agentes de ECC como lentes.
 - `/code-review` de ECC queda para cuando el usuario lo pida.
 
 ### Memoria
