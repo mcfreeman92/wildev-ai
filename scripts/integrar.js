@@ -290,13 +290,13 @@ function ignorarCaches(proyecto) {
 // ---------- choque 3: reglas que se contradicen en CLAUDE.md ----------
 
 // Tabla de verificadores según los agentes de ECC que de verdad quedaron instalados.
-function verificadores(perfil, claudeDir) {
+function verificadores(perfil, claudeDir, estaInstalado) {
   const t = leerJson(path.join(RAIZ_WILDEV, 'integracion', 'verificadores.json'), null);
   if (!t) return '';
   // Con la carpeta .claude a mano, manda lo que de verdad quedó instalado.
-  const instalado = (a) => (claudeDir
+  const instalado = estaInstalado || ((a) => (claudeDir
     ? fs.existsSync(path.join(claudeDir, 'agents', `${a}.md`))
-    : (perfil.ecc.agentes || []).includes(a));
+    : (perfil.ecc.agentes || []).includes(a)));
   const porDefecto = instalado(t.porDefecto) ? `\`${t.porDefecto}\`` : 'el verificador genérico de gentle-ai';
   const filasRiesgo = Object.entries(t.porRiesgo).map(([n, r]) => {
     let agente;

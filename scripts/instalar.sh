@@ -3,7 +3,7 @@
 # dentro de un proyecto, y luego aplica la capa de integración.
 #
 # Uso:
-#   scripts/instalar.sh [--proyecto DIR] [--perfiles nucleo,laravel] [--agentes claude-code,codex] [--solo-plan]
+#   scripts/instalar.sh [--proyecto DIR] [--perfiles nucleo,laravel] [--agentes claude-code,codex,opencode] [--solo-plan]
 #   scripts/instalar.sh --solo-binarios      (solo compila gentle-ai y engram)
 #
 # Requisitos: git, node 18+, npm y go 1.25+ (go solo si gentle-ai o engram no
@@ -39,10 +39,13 @@ PROYECTO="$(cd "$PROYECTO" && pwd)"
 PATH_ORIGINAL="$PATH"
 usa() { case ",$AGENTES_IA," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 for a in ${AGENTES_IA//,/ }; do
-  case "$a" in claude-code|codex) ;; *) echo "agente no soportado todavía: $a (usa claude-code y/o codex)" >&2; exit 2 ;; esac
+  case "$a" in claude-code|codex|opencode) ;; *) echo "agente no soportado todavía: $a (usa claude-code, codex u opencode)" >&2; exit 2 ;; esac
 done
 paso() { printf '\n==> %s\n' "$*"; }
 falla() { printf 'wildev-ai: %s\n' "$*" >&2; exit 1; }
+if usa opencode && ! command -v opencode >/dev/null 2>&1; then
+  falla "para --agentes opencode hace falta OpenCode instalado (el instalador de gentle-ai lo exige)"
+fi
 
 command -v git >/dev/null || falla "falta git"
 command -v node >/dev/null || falla "falta node 18 o más"
@@ -117,6 +120,16 @@ if usa codex; then
     gentle-ai install --agent codex --scope workspace \
     --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
 fi
+if usa opencode; then
+  # gentle-ai solo arma OpenCode completo en modo global. Se corre en un HOME aparte
+  # dentro de la caché, sin tocar tu ~/.config/opencode, y el paso 5 lo lleva a .opencode/.
+  COPIA_OC="$CACHE/opencode-gentle"
+  mkdir -p "$COPIA_OC"
+  (cd "$COPIA_OC" && HOME="$COPIA_OC" XDG_CONFIG_HOME="$COPIA_OC/.config" GENTLE_AI_HOME="$COPIA_OC/.gentle-ai" \
+    GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
+    gentle-ai install --agent opencode --scope global \
+    --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
+fi
 
 paso "4/6 ECC en el proyecto (hooks por su instalador; agentes, comandos, skills y reglas según el perfil)"
 if usa claude-code; then
@@ -135,7 +148,7 @@ if usa claude-code; then
     --modules "$MODULOS" --enable-hooks >/dev/null)
   node "$RAIZ/scripts/integrar.js" copiar-ecc --proyecto "$PROYECTO" --perfiles "$PERFILES" --ecc "$CACHE/ecc"
 fi
-# Para Codex, las skills y los roles de ECC se copian en el paso 5.
+# Para Codex y OpenCode, las piezas de ECC se copian en el paso 5.
 
 paso "5/6 Integración wildev-ai"
 if usa claude-code; then
@@ -144,10 +157,18 @@ fi
 if usa codex; then
   node "$RAIZ/scripts/integrar-codex.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES" --ecc "$CACHE/ecc"
 fi
+if usa opencode; then
+  node "$RAIZ/scripts/integrar-opencode.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES" \
+    --ecc "$CACHE/ecc" --gentle "$COPIA_OC/.config/opencode"
+fi
 
 paso "6/6 Verificación"
 if usa claude-code; then node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"; fi
 if usa codex; then node "$RAIZ/scripts/integrar-codex.js" verificar --proyecto "$PROYECTO"; fi
+if usa opencode; then node "$RAIZ/scripts/integrar-opencode.js" verificar --proyecto "$PROYECTO"; fi
+echo
+echo "Inicio de sesión (cada persona con su propia cuenta o clave; wildev-ai no guarda credenciales):"
+bash "$RAIZ/scripts/sesion.sh" --proyecto "$PROYECTO" --agentes "$AGENTES_IA" || true
 echo
 echo "Escaneo de seguridad de la configuración (AgentShield):"
 if [ "${WILDEV_SIN_ESCANEO:-0}" = 1 ]; then

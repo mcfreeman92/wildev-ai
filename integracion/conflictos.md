@@ -57,9 +57,17 @@ Probado con Codex 0.180 en `ejemplos/laravel`, mirando con `codex debug prompt-i
 
 Hallazgo para gentle-ai, sin cambiar: su `model_instructions_file` reemplaza las instrucciones de base de Codex por el protocolo de Engram (con el proyecto marcado como confiable, el "You are Codex..." desaparece del prompt). wildev-ai lo deja como lo instala gentle-ai.
 
-## OpenCode
+## OpenCode (0.7)
 
-Pendiente. Con `--scope workspace`, gentle-ai escribe los agentes, Engram y los permisos de OpenCode en `~/.config/opencode/opencode.json` (global), y deja su `AGENTS.md`, skills y plugins en `<proyecto>/.config/opencode/`, una carpeta que OpenCode no lee (lee `opencode.json` y `.opencode/`). ECC tampoco tiene destino por proyecto para OpenCode: su plugin se instala en `~/.config/opencode` y hay que compilarlo. Además, el instalador de gentle-ai exige que `opencode --version` funcione.
+Probado con OpenCode 1.19 en `ejemplos/laravel`, con `opencode debug config` y `opencode debug skill`.
+
+| Choque | Solución |
+| --- | --- |
+| Con `--scope workspace`, gentle-ai escribe los agentes, Engram y permisos en `~/.config/opencode/opencode.json` (global) y deja AGENTS.md, skills y plugins en `<proyecto>/.config/opencode/`, que OpenCode no lee | gentle-ai se corre en modo global dentro de un HOME aparte (`$WILDEV_CACHE/opencode-gentle`) y su resultado se lleva sin cambios a `.opencode/` |
+| ECC instala su plugin de OpenCode solo en `~/.config/opencode` y hay que compilarlo | Se usan las piezas de proyecto que ECC ya trae en su `.opencode/`: agentes con su prompt, comandos, y las skills del perfil |
+| El plugin de Engram de gentle-ai trae la ruta absoluta del binario | Se cambia a `engram` (el plugin ya acepta `ENGRAM_BIN` para cambiarlo) |
+| OpenCode también lee el `AGENTS.md` de la raíz, que con Codex trae instrucciones de Codex | El bloque de Codex y el contrato de OpenCode dicen que OpenCode lo ignore |
+| El instalador de gentle-ai exige `opencode --version` | `instalar.sh` lo avisa antes de empezar |
 
 ## Reglas de Hookify
 

@@ -22,4 +22,6 @@ Nota D (53/100): 20 críticos, 41 altos, 127 medios, 11 bajos. Sin secretos y co
 | Faltan `chmod 777` y `> /dev/` en la lista de rutas prohibidas | 2 | La lista es la de gentle-ai. Prohibir `> /dev/` bloquearía `2>/dev/null`, que se usa a diario. |
 | Archivos de hooks para Codex, Qoder y Antigravity | 3 | Los instala el módulo de hooks de ECC para esos agentes; Claude Code no los lee. |
 
+Con OpenCode se suma un crítico: los permisos de gentle-ai para OpenCode permiten cualquier comando de terminal salvo los remotos (`ssh`, `scp`, `sftp`, `rsync`). Es lo mismo que OpenCode hace sin configuración; quien quiera que pregunte antes puede poner `"*": "ask"` en `.opencode/opencode.json`. OpenCode instala además las dependencias de sus plugins en `.opencode/`, y AgentShield ve en su `package-lock.json` sumas de verificación que confunde con claves. wildev-ai no cuenta lo que git ignora, así que no aparecen como nuevos.
+
 Si quieres el informe completo de tu proyecto: `node ~/.cache/wildev-ai/agentshield/node_modules/ecc-agentshield/dist/index.js scan --path .`

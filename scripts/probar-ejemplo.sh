@@ -27,6 +27,7 @@ echo
 echo "Segunda instalación (debe dejar todo igual):"
 cp "$PROYECTO/.claude/settings.json" "$TMP/settings-1.json" 2>/dev/null || true
 cp "$PROYECTO/.codex/config.toml" "$TMP/codex-1.toml" 2>/dev/null || true
+cp "$PROYECTO/.opencode/opencode.json" "$TMP/opencode-1.json" 2>/dev/null || true
 "$RAIZ/scripts/instalar.sh" --proyecto "$PROYECTO" --perfiles "$PERFILES" --agentes "$AGENTES_IA" >/dev/null
 if [ -f "$TMP/settings-1.json" ]; then
 node -e "const a=require(process.argv[1]),b=require(process.argv[2]);const o=(x)=>JSON.stringify(x,Object.keys(x).sort());process.exit(JSON.stringify(a)===JSON.stringify(b)||o(a)===o(b)?0:1)" \
@@ -49,6 +50,18 @@ case ",$AGENTES_IA," in *,codex,*)
       ok(t.includes(".agents/skills") && t.includes("tdd-workflow"), "Codex ve las skills de ECC");
       ok(t.includes("Engram Persistent Memory"), "Codex carga el protocolo de Engram de gentle-ai");' || echo "✗ codex debug prompt-input falló"
   fi ;;
+esac
+case ",$AGENTES_IA," in *,opencode,*)
+  cmp -s "$TMP/opencode-1.json" "$PROYECTO/.opencode/opencode.json" && echo "✓ reinstalar no cambia .opencode/opencode.json" || echo "✗ reinstalar cambió .opencode/opencode.json"
+  # OpenCode resuelve la configuración que de verdad usaría (sin sesión ni cuenta).
+  # A un archivo y no a una tubería: con tubería OpenCode puede cortar la salida.
+  (cd "$PROYECTO" && timeout 300 opencode debug config >"$TMP/opencode-config.json" 2>/dev/null)
+  node -e '
+    const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
+    const ok=(c,m)=>console.log((c?"✓ ":"✗ ")+m);
+    ok((j.instructions||[]).includes(".opencode/wildev-contrato.md") && (j.instructions||[]).includes(".opencode/AGENTS.md"), "OpenCode carga el contrato y las instrucciones de gentle-ai");
+    ok(j.default_agent==="gentle-orchestrator" && j.agent && j.agent["code-reviewer"] && !String(j.agent["code-reviewer"].prompt||"").startsWith("{file:"), "OpenCode ve el orquestador de gentle-ai y los agentes de ECC con su prompt");
+    ok(j.mcp && j.mcp.engram && j.mcp.engram.command[0]==="engram", "OpenCode declara Engram por su nombre");' "$TMP/opencode-config.json" || echo "✗ opencode debug config falló" ;;
 esac
 echo
 echo "Proyecto de prueba en: $PROYECTO"

@@ -33,10 +33,10 @@ node "$DIR/node_modules/ecc-agentshield/dist/index.js" scan --path "$PROYECTO" -
 
 if [ "$GUARDAR" = 1 ]; then
   mkdir -p "$(dirname "$BASE")"
-  node "$RAIZ/scripts/seguridad.js" guardar --informe "$INFORME" --base "$BASE" --version "$VERSION"
+  node "$RAIZ/scripts/seguridad.js" guardar --informe "$INFORME" --base "$BASE" --proyecto "$PROYECTO" --version "$VERSION"
 elif [ -f "$BASE" ]; then
-  node "$RAIZ/scripts/seguridad.js" comparar --informe "$INFORME" --base "$BASE"
+  node "$RAIZ/scripts/seguridad.js" comparar --informe "$INFORME" --base "$BASE" --proyecto "$PROYECTO"
 else
-  node "$RAIZ/scripts/seguridad.js" resumen --informe "$INFORME"
+  node "$RAIZ/scripts/seguridad.js" resumen --informe "$INFORME" --proyecto "$PROYECTO"
   echo "(No hay base guardada; scripts/instalar.sh la crea.)"
 fi

@@ -12,4 +12,4 @@ jobs:
         with:
           node-version: 20
       - run: npm test
-      - run: bash -n scripts/instalar.sh scripts/escanear.sh scripts/doctor.sh scripts/actualizar-upstream.sh scripts/probar-ejemplo.sh nube/preparar-entorno.sh
+      - run: bash -n scripts/instalar.sh scripts/escanear.sh scripts/sesion.sh scripts/doctor.sh scripts/actualizar-upstream.sh scripts/probar-ejemplo.sh nube/preparar-entorno.sh

@@ -30,7 +30,7 @@ wildev-ai está basado en estos proyectos y es compatible con ellos, pero no es 
 
 7. **Aprende contigo, no a tus espaldas.** El observador automático de ECC queda apagado: guarda fuera del repo (en la nube se pierde) y corre otro Claude en segundo plano que gasta los límites de tu plan. Con `/learn-eval` de ECC, Claude propone qué aprendió, busca si ya lo sabía y te pide confirmación; lo que apruebas se guarda en Engram y viaja con el repo.
 8. **Revisa la seguridad de la configuración.** Al instalar, [AgentShield](https://github.com/affaan-m/agentshield) (de Affaan Mustafa) escanea `.claude/`, `CLAUDE.md` y `.mcp.json` y guarda una base; el diagnóstico avisa de lo que aparezca después. Qué marca recién instalado y por qué: [integracion/seguridad.md](integracion/seguridad.md).
-9. **También para Codex.** Con `--agentes claude-code,codex`, el mismo proyecto queda listo para Codex con las instrucciones de gentle-ai, Engram y las skills de ECC. Ver [Codex](#codex).
+9. **También para Codex y OpenCode.** Con `--agentes claude-code,codex,opencode`, el mismo proyecto queda listo para los tres con las instrucciones de gentle-ai, Engram y las piezas de ECC. Cada persona entra con su propia cuenta. Ver [Codex](#codex), [OpenCode](#opencode) e [Inicio de sesión](#inicio-de-sesión).
 
 Detalle de cada choque y su solución: [integracion/conflictos.md](integracion/conflictos.md).
 
@@ -59,7 +59,7 @@ git clone https://github.com/mcfreeman92/wildev-ai ~/wildev-ai
 ~/wildev-ai/scripts/instalar.sh --proyecto /ruta/a/tu/proyecto --perfiles laravel
 ```
 
-Para usar también Codex en el mismo proyecto, agrega `--agentes claude-code,codex` (o solo `codex`). Ver [Codex](#codex).
+Para usar también Codex u OpenCode en el mismo proyecto, agrega `--agentes claude-code,codex,opencode` (o solo los que uses). Ver [Codex](#codex) y [OpenCode](#opencode). Cada persona inicia sesión con su propia cuenta: ver [Inicio de sesión](#inicio-de-sesión).
 
 Para ver qué se instalaría sin cambiar nada:
 
@@ -92,6 +92,29 @@ Codex solo aplica `.codex/config.toml` en proyectos marcados como confiables; te
 
 Dos diferencias con Claude Code: Codex no tiene hooks por proyecto, así que la memoria se lleva al repo con `engram sync` antes de subir el trabajo; y gentle-ai también deja en tu `~/.codex` un hook de refresco de skills y su telemetría, que no viajan con el repo.
 
+### OpenCode
+
+Con `--agentes opencode` (necesita OpenCode instalado), gentle-ai arma su configuración completa de OpenCode, pero solo lo hace bien en modo global. wildev-ai lo corre en una carpeta aparte de la caché, sin tocar tu `~/.config/opencode`, y lleva el resultado tal cual a la forma de proyecto que OpenCode sí lee:
+
+- `.opencode/opencode.json`: los agentes de gentle-ai (con `gentle-orchestrator` como principal), sus permisos y Engram por su nombre, más los agentes de ECC del perfil con su prompt en `.opencode/prompts/agents/`. Lo que ya tuvieras en ese archivo se respeta.
+- `.opencode/AGENTS.md`, skills, comandos y plugins de gentle-ai (el plugin de Engram busca `engram` en el PATH e importa `.engram/` al empezar), y las skills y comandos de ECC del perfil.
+- `.opencode/wildev-contrato.md`: el contrato para OpenCode. Cuando gentle-ai pide un verificador independiente, usa el revisor de ECC que toca, con la misma tabla que en Claude Code.
+
+Comprobado con OpenCode 1.19 (`opencode debug config` y `opencode debug skill`). Si también usas Codex, OpenCode lee el `AGENTS.md` de la raíz; el bloque de Codex le dice que lo ignore. OpenCode instala por su cuenta las dependencias de los plugins en `.opencode/node_modules`, que su propio `.gitignore` deja fuera del repo.
+
+### Inicio de sesión
+
+Cada persona usa los agentes con **su propia cuenta o su propia clave**. wildev-ai no pide, guarda, copia ni comparte credenciales, y no hay nada en el repo que las contenga.
+
+| Agente | Con tu cuenta | Con tu propia clave de API |
+| --- | --- | --- |
+| Claude Code | `claude` y luego `/login` con tu cuenta de Claude (Pro, Max, Team o Enterprise) | `ANTHROPIC_API_KEY` en tu entorno |
+| Claude Code en la web | Ya entras con tu cuenta de claude.ai | — |
+| Codex | `codex login` con tu cuenta de ChatGPT | `OPENAI_API_KEY` en tu entorno |
+| OpenCode | `opencode auth login` con el proveedor que uses | La variable de tu proveedor |
+
+`scripts/sesion.sh` (y `scripts/doctor.sh`) solo preguntan a cada herramienta si hay sesión y con qué método, sin mostrar correos ni claves. Compartir la cuenta o la clave de una persona con otras no está permitido: si un equipo usa wildev-ai, cada quien entra con la suya.
+
 ### En la nube (Claude Code en la web)
 
 En la configuración del entorno en la nube, usa como *setup script* el contenido de [`nube/preparar-entorno.sh`](nube/preparar-entorno.sh). Compila `gentle-ai` y `engram` al crear el contenedor y registra Engram; lo demás ya viene en tu repo.
@@ -105,11 +128,12 @@ Abre tu proyecto en Claude Code y pide lo que necesites. El protocolo ODD de gen
 ```bash
 scripts/doctor.sh --proyecto /ruta/a/tu/proyecto     # diagnóstico de solo lectura, con escaneo de seguridad
 scripts/escanear.sh --proyecto /ruta/...             # solo el escaneo de seguridad (AgentShield)
+scripts/sesion.sh --proyecto /ruta/...               # si cada agente tiene sesión iniciada
 node scripts/medir-contexto.js --proyecto /ruta/...  # cuánto contexto carga cada pieza
 scripts/actualizar-upstream.sh                       # qué cambió en los originales
 scripts/actualizar-upstream.sh --aplicar             # mover los pines al último commit
 npm test                                             # pruebas de la capa de integración
-scripts/probar-ejemplo.sh laravel                    # instalación completa en un proyecto de ejemplo temporal
+scripts/probar-ejemplo.sh laravel laravel claude-code,codex,opencode  # instalación completa en un proyecto de ejemplo temporal
 ```
 
 ## Plan
@@ -117,7 +141,7 @@ scripts/probar-ejemplo.sh laravel                    # instalación completa en 
 - **Fase 1 (0.1):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
-- **Fase 4 (0.6):** Codex en el mismo proyecto. OpenCode queda pendiente: ver [integracion/conflictos.md](integracion/conflictos.md#opencode).
+- **Fase 4 (0.6 y 0.7):** Codex y OpenCode en el mismo proyecto, y revisión de que cada persona entre con su propia cuenta.
 
 ## Autoría
 

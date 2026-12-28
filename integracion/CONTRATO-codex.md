@@ -1,6 +1,6 @@
 ## wildev-ai: contrato de integración (Codex)
 
-Este proyecto usa tres sistemas a la vez: **gentle-ai** (método ODD, revisión RDD y permisos), **Engram** (memoria persistente) y **ECC** (skills por stack y roles de subagente). Perfiles activos: {{PERFILES}}. Este bloque decide qué hacer cuando sus instrucciones se cruzan. Debajo van las instrucciones de gentle-ai para Codex, copiadas de `.codex/AGENTS.md` porque Codex solo lee el `AGENTS.md` del repositorio.
+Este proyecto usa tres sistemas a la vez: **gentle-ai** (método ODD, revisión RDD y permisos), **Engram** (memoria persistente) y **ECC** (skills por stack y roles de subagente). Perfiles activos: {{PERFILES}}. Este bloque decide qué hacer cuando sus instrucciones se cruzan, y es solo para Codex: si eres OpenCode, ignóralo, porque tus instrucciones están en `.opencode/`. Debajo van las instrucciones de gentle-ai para Codex, copiadas de `.codex/AGENTS.md` porque Codex solo lee el `AGENTS.md` del repositorio.
 
 ### Orden de prioridad
 

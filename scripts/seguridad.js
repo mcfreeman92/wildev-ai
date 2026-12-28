@@ -11,6 +11,7 @@
 //   node scripts/seguridad.js resumen  --informe X.json
 //   node scripts/seguridad.js guardar  --informe X.json --base B.json
 //   node scripts/seguridad.js comparar --informe X.json --base B.json
+// Con --proyecto DIR, no cuenta lo que está en archivos que git ignora.
 
 const fs = require('fs');
 
@@ -55,6 +56,24 @@ function nuevos(informe, base) {
   return out;
 }
 
+// Hallazgos en archivos que git ignora (dependencias que OpenCode instala en
+// .opencode/node_modules, su package-lock, cachés) no viajan con el repo: no cuentan.
+function sinIgnorados(informe, proyecto) {
+  if (!proyecto) return informe;
+  const archivos = [...new Set(informe.findings.map((h) => h.file).filter(Boolean))];
+  if (!archivos.length) return informe;
+  let ignorados = new Set();
+  try {
+    const salida = require('child_process').execFileSync('git', ['-C', proyecto, 'check-ignore', '--stdin'],
+      { input: archivos.join('\n'), encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] });
+    ignorados = new Set(salida.split('\n').filter(Boolean));
+  } catch (e) {
+    // check-ignore sale con 1 cuando ningún archivo está ignorado.
+    if (e.stdout) ignorados = new Set(String(e.stdout).split('\n').filter(Boolean));
+  }
+  return { ...informe, findings: informe.findings.filter((h) => !ignorados.has(h.file)) };
+}
+
 function arg(nombre) {
   const i = process.argv.indexOf(nombre);
   return i > 0 ? process.argv[i + 1] : undefined;
@@ -62,7 +81,7 @@ function arg(nombre) {
 
 function main() {
   const accion = process.argv[2];
-  const informe = JSON.parse(fs.readFileSync(arg('--informe'), 'utf8'));
+  const informe = sinIgnorados(JSON.parse(fs.readFileSync(arg('--informe'), 'utf8')), arg('--proyecto'));
   const c = conteo(informe.findings);
   const nota = informe.score ? `${informe.score.grade} (${informe.score.numericScore}/100)` : '?';
   if (accion === 'resumen' || accion === 'guardar') {
@@ -77,7 +96,7 @@ function main() {
     const base = JSON.parse(fs.readFileSync(arg('--base'), 'utf8'));
     const n = nuevos(informe, base);
     const graves = n.filter((h) => h.severity === 'critical' || h.severity === 'high');
-    if (!n.length) { console.log(`✓ AgentShield: nada nuevo desde la instalación (nota ${nota}).`); return; }
+    if (!n.length) { console.log('✓ AgentShield: nada nuevo desde la instalación.'); return; }
     console.log(`${graves.length ? '✗' : '!'} AgentShield: ${n.length} hallazgo(s) nuevo(s) desde la instalación: ${textoConteo(conteo(n))}.`);
     for (const h of n.sort((a, b) => ORDEN.indexOf(a.severity) - ORDEN.indexOf(b.severity)).slice(0, 15)) {
       console.log(`  - [${h.severity}] ${h.title} (${h.file || 'sin archivo'})`);
@@ -88,4 +107,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { clave, crearBase, nuevos, conteo };
+module.exports = { clave, crearBase, nuevos, conteo, sinIgnorados };

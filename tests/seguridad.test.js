@@ -24,3 +24,17 @@ test('un texto distinto en el mismo archivo cuenta como nuevo', () => {
   const n = s.nuevos({ findings: [h('z', 'high', 'Hook accesses sensitive path', '.claude/settings.json', 'def')] }, base);
   assert.strictEqual(n.length, 1);
 });
+
+test('no cuenta hallazgos en archivos que git ignora', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { execFileSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-seg-'));
+  execFileSync('git', ['init', '-q', dir]);
+  fs.mkdirSync(path.join(dir, '.opencode'));
+  fs.writeFileSync(path.join(dir, '.opencode', '.gitignore'), 'package-lock.json\n');
+  const informe = { findings: [h('a', 'critical', 'Clave', '.opencode/package-lock.json', '1'), h('b', 'high', 'Otra', '.opencode/opencode.json', '2')] };
+  assert.deepStrictEqual(s.sinIgnorados(informe, dir).findings.map((x) => x.id), ['b']);
+  assert.strictEqual(s.sinIgnorados(informe, null).findings.length, 2);
+});
