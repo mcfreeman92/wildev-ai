@@ -15,3 +15,10 @@ for nombre in gentle-ai engram ecc; do
     echo "  pin actualizado; prueba con scripts/instalar.sh en un proyecto de prueba antes de subirlo"
   fi
 done
+
+# AgentShield se fija por versión de npm, con todas sus dependencias en un lock.
+fija="$(node -p "require('$RAIZ/upstream.lock.json').proyectos.agentshield.version")"
+ultima="$(npm view ecc-agentshield version 2>/dev/null || echo '?')"
+if [ "$fija" = "$ultima" ]; then echo "agentshield: al día ($fija)"; else
+  echo "agentshield: fijada $fija, última $ultima. Para moverla: cambia la versión en integracion/agentshield/package.json y en upstream.lock.json, y corre 'npm install --package-lock-only --ignore-scripts' en esa carpeta."
+fi

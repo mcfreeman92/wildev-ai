@@ -127,6 +127,18 @@ node "$RAIZ/scripts/integrar.js" aplicar --proyecto "$PROYECTO" --perfiles "$PER
 paso "6/6 Verificación"
 node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"
 echo
+echo "Escaneo de seguridad de la configuración (AgentShield):"
+if [ "${WILDEV_SIN_ESCANEO:-0}" = 1 ]; then
+  echo "(omitido por WILDEV_SIN_ESCANEO=1)"
+else
+  # Si ya había una base, primero muestra lo nuevo desde la instalación anterior.
+  if [ -f "$PROYECTO/.claude/wildev/agentshield-base.json" ]; then
+    bash "$RAIZ/scripts/escanear.sh" --proyecto "$PROYECTO" || true
+  fi
+  bash "$RAIZ/scripts/escanear.sh" --proyecto "$PROYECTO" --guardar-base \
+    || echo "Aviso: no pude correr AgentShield (¿sin conexión a npm?). Corre scripts/escanear.sh más tarde."
+fi
+echo
 echo "Contexto que se carga al abrir el proyecto (aproximado):"
 node "$RAIZ/scripts/medir-contexto.js" --proyecto "$PROYECTO"
 

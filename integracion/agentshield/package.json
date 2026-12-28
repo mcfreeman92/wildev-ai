@@ -1,0 +1,8 @@
+{
+  "name": "wildev-ai-agentshield",
+  "private": true,
+  "description": "AgentShield (Affaan Mustafa, MIT) con todas sus dependencias fijadas en package-lock.json. Lo instala scripts/escanear.sh.",
+  "dependencies": {
+    "ecc-agentshield": "1.6.0"
+  }
+}

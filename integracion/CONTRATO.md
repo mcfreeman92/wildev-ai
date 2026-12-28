@@ -36,6 +36,11 @@ Este proyecto usa tres sistemas a la vez: **gentle-ai** (método ODD, revisión 
 - **Engram es la única memoria persistente.** Usa sus herramientas `mem_*` como indica gentle-ai.
 - Los hooks de ECC que guardan sesiones o aprenden de ellas están desactivados en este proyecto:
 {{HOOKS_DESACTIVADOS}}
+- **Aprender de una sesión.** El observador automático de ECC sigue apagado. Cuando el usuario pida guardar lo aprendido, o use `/learn-eval`, sigue el proceso de `/learn-eval` de ECC (extraer, buscar duplicados, dar un veredicto y **pedir la confirmación explícita del usuario antes de guardar**), con estos cambios:
+  - Busca duplicados también en Engram con `mem_search`.
+  - Lo aprobado se guarda en Engram con `mem_save`, no como archivo `SKILL.md`: `type: learning`, o `pattern` si es una convención de código; un `topic_key` estable (pídelo a `mem_suggest_topic_key`); y el alcance por defecto, `project`, que es el que viaja con el repo. "Absorber" en un aprendizaje existente es `mem_update` sobre ese recuerdo.
+  - Crea una skill en `.claude/skills/<nombre>/SKILL.md` solo si el usuario la pide, con el formato y la validación de `/learn-eval`. Nunca en `~/.claude/skills/`, que no llega a la nube.
+  - Sin la confirmación del usuario no se guarda nada, y su sí a un aprendizaje no vale para otro.
 - En la nube, la memoria viaja con el repo: al iniciar se importa con `engram sync --import` y al terminar cada respuesta se exporta a `.engram/`. Esa carpeta se sube junto con el trabajo.
 
 ### Reglas de código

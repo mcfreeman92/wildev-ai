@@ -28,4 +28,7 @@ if [ -f "$CACHE/ecc/scripts/ecc.js" ]; then
 else
   echo "✗ no encuentro ECC en $CACHE/ecc; corre scripts/instalar.sh"; estado=1
 fi
+
+echo; echo "== Seguridad (AgentShield)"
+bash "$RAIZ/scripts/escanear.sh" --proyecto "$PROYECTO" || estado=1
 exit $estado

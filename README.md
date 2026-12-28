@@ -9,6 +9,7 @@ wildev-ai no reinventa nada. Toma tres proyectos que ya funcionan y los hace tra
 | **Gentle AI™** ([gentle-ai](https://github.com/Gentleman-Programming/gentle-ai)), de Alan Buscaglia | El método: ODD (tareas dimensionadas por riesgo), delegar solo con una razón, test-first por regla, revisión RDD proporcional al riesgo y lista de rutas prohibidas |
 | **Engram™** ([engram](https://github.com/Gentleman-Programming/engram)), de Alan Buscaglia | La memoria persistente entre sesiones, por MCP, con Git Sync hacia el repo |
 | **ECC** ([everything-claude-code](https://github.com/affaan-m/everything-claude-code)), de Affaan Mustafa | La caja de herramientas: agentes especialistas, comandos, reglas por lenguaje, hooks de calidad y skills por stack |
+| **AgentShield** ([agentshield](https://github.com/affaan-m/agentshield)), de Affaan Mustafa | El escaneo de seguridad de la configuración del agente |
 
 wildev-ai está basado en estos proyectos y es compatible con ellos, pero no es un proyecto oficial de ninguno. Ver [CREDITOS.md](CREDITOS.md).
 
@@ -27,21 +28,24 @@ wildev-ai está basado en estos proyectos y es compatible con ellos, pero no es 
 
 6. **Protege la configuración de PHP en el perfil `laravel`.** ECC impide que el agente relaje la configuración de ESLint, Prettier o Biome en vez de arreglar el código, pero su lista no incluye PHP. wildev-ai agrega dos reglas de Hookify, el sistema de reglas del propio ECC: editar `pint.json`, `phpstan.neon` (y su baseline), PHP-CS-Fixer, PHP_CodeSniffer o Psalm queda bloqueado, y crearlos solo avisa. Se retiran cuando ECC los incluya. Ver [integracion/hookify/](integracion/hookify/README.md).
 
+7. **Aprende contigo, no a tus espaldas.** El observador automático de ECC queda apagado: guarda fuera del repo (en la nube se pierde) y corre otro Claude en segundo plano que gasta los límites de tu plan. Con `/learn-eval` de ECC, Claude propone qué aprendió, busca si ya lo sabía y te pide confirmación; lo que apruebas se guarda en Engram y viaja con el repo.
+8. **Revisa la seguridad de la configuración.** Al instalar, [AgentShield](https://github.com/affaan-m/agentshield) (de Affaan Mustafa) escanea `.claude/`, `CLAUDE.md` y `.mcp.json` y guarda una base; el diagnóstico avisa de lo que aparezca después. Qué marca recién instalado y por qué: [integracion/seguridad.md](integracion/seguridad.md).
+
 Detalle de cada choque y su solución: [integracion/conflictos.md](integracion/conflictos.md).
 
 ## Cuánto contexto usa
 
 Medido con el proyecto de ejemplo `ejemplos/laravel` (`scripts/probar-ejemplo.sh laravel`), en tokens aproximados que Claude Code carga al abrir el proyecto, sin contar el `CLAUDE.md` propio de cada repo:
 
-| Pieza | 0.1 | 0.2 |
-| --- | ---: | ---: |
-| Instrucciones de gentle-ai (ODD, RDD, Engram) | 23.800 | 23.800 |
-| Contrato de wildev-ai | 1.000 | 1.400 |
-| Reglas de ECC siempre cargadas | 6.400 | 3.000 |
-| Lista de agentes | 4.700 (80) | 1.000 (18) |
-| Lista de skills | 13.100 (163) | 1.200 (21) |
-| Lista de comandos | 4.400 (99) | 300 (7) |
-| **Total** | **53.400** | **30.800** |
+| Pieza | 0.1 | 0.2 | 0.5 |
+| --- | ---: | ---: | ---: |
+| Instrucciones de gentle-ai (ODD, RDD, Engram) | 23.800 | 23.800 | 23.800 |
+| Contrato de wildev-ai | 1.000 | 1.400 | 1.700 |
+| Reglas de ECC siempre cargadas | 6.400 | 3.000 | 3.000 |
+| Lista de agentes | 4.700 (80) | 1.000 (18) | 1.000 (18) |
+| Lista de skills | 13.100 (163) | 1.200 (21) | 1.200 (21) |
+| Lista de comandos | 4.400 (99) | 300 (7) | 300 (8) |
+| **Total** | **53.400** | **30.800** | **31.100** |
 
 Las instrucciones de gentle-ai son ahora más del 75% del total. Su opción de módulos bajo demanda solo existe para instalaciones globales y en la prueba ahorró cerca de un 7%, así que por ahora se mantienen completas.
 
@@ -83,7 +87,8 @@ Abre tu proyecto en Claude Code y pide lo que necesites. El protocolo ODD de gen
 ## Mantenimiento
 
 ```bash
-scripts/doctor.sh --proyecto /ruta/a/tu/proyecto     # diagnóstico de solo lectura de los cuatro
+scripts/doctor.sh --proyecto /ruta/a/tu/proyecto     # diagnóstico de solo lectura, con escaneo de seguridad
+scripts/escanear.sh --proyecto /ruta/...             # solo el escaneo de seguridad (AgentShield)
 node scripts/medir-contexto.js --proyecto /ruta/...  # cuánto contexto carga cada pieza
 scripts/actualizar-upstream.sh                       # qué cambió en los originales
 scripts/actualizar-upstream.sh --aplicar             # mover los pines al último commit
@@ -95,7 +100,7 @@ scripts/probar-ejemplo.sh laravel                    # instalación completa en 
 
 - **Fase 1 (0.1):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
-- **Fase 3:** aprendizaje continuo de ECC (instincts) guardado en Engram y aprobado por ti, y escaneo de seguridad del propio entorno.
+- **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
 - **Fase 4:** soporte para otros agentes (Codex, OpenCode), que gentle-ai y ECC ya manejan.
 
 ## Autoría

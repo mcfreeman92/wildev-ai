@@ -28,5 +28,8 @@ cp "$PROYECTO/.claude/settings.json" "$TMP/settings-1.json"
 "$RAIZ/scripts/instalar.sh" --proyecto "$PROYECTO" --perfiles "$PERFILES" >/dev/null
 node -e "const a=require(process.argv[1]),b=require(process.argv[2]);const o=(x)=>JSON.stringify(x,Object.keys(x).sort());process.exit(JSON.stringify(a)===JSON.stringify(b)||o(a)===o(b)?0:1)" \
   "$TMP/settings-1.json" "$PROYECTO/.claude/settings.json" && echo "✓ reinstalar no cambia la configuración" || echo "✗ reinstalar cambió .claude/settings.json"
+"$RAIZ/scripts/escanear.sh" --proyecto "$PROYECTO" | sed 's/^/  /'
+[ -f "$PROYECTO/.claude/commands/learn-eval.md" ] && grep -q "mem_save" "$PROYECTO/.claude/CLAUDE.md" \
+  && echo "✓ /learn-eval instalado y el contrato guarda lo aprobado en Engram" || echo "✗ falta /learn-eval o su regla en el contrato"
 echo
 echo "Proyecto de prueba en: $PROYECTO"

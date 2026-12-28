@@ -23,6 +23,16 @@
       "autor": "Affaan Mustafa",
       "licencia": "MIT",
       "que_aporta": "Agentes especialistas, comandos, reglas por lenguaje, hooks de calidad y skills por stack"
+    },
+    "agentshield": {
+      "paquete": "ecc-agentshield",
+      "version": "1.6.0",
+      "repo": "https://github.com/affaan-m/agentshield",
+      "integridad": "sha512-lpeHG96DtEn7ofq7Iiyvq29piQOwParaiZOdDB206i4ZeCL4yjwT6xN5BSGI4yhCEAN0eO0f9F9hxHLBuRqf/g==",
+      "dependencias": "fijadas en integracion/agentshield/package-lock.json",
+      "autor": "Affaan Mustafa",
+      "licencia": "MIT",
+      "que_aporta": "Escaneo de seguridad de la configuración del agente (.claude/, CLAUDE.md, .mcp.json, hooks)"
     }
   }
 }
