@@ -50,13 +50,17 @@ campo() { node -e "const p=JSON.parse(process.argv[1]);const v=$1;process.stdout
 COMPONENTES="$(campo 'p.gentleAi.componentes')"
 PERSONA="$(campo 'p.gentleAi.persona')"
 MODULOS="$(campo 'p.ecc.modulos')"
+AGENTES="$(campo 'p.ecc.agentes')"
 SKILLS="$(campo 'p.ecc.skills')"
+REGLAS="$(campo 'p.ecc.reglas.lenguajes')"
 
 echo "wildev-ai · proyecto: $PROYECTO · perfiles: $PERFILES"
 echo "  gentle-ai $(pin gentle-ai commit | cut -c1-12): componentes $COMPONENTES, persona $PERSONA"
 echo "  engram    $(pin engram commit | cut -c1-12)"
 echo "  ECC       $(pin ecc commit | cut -c1-12): módulos $MODULOS"
+echo "            agentes $AGENTES"
 echo "            skills $SKILLS"
+echo "            reglas common${REGLAS:+,$REGLAS}"
 [ "$SOLO_PLAN" = 1 ] && { echo; echo "(solo plan: no se instaló nada)"; exit 0; }
 
 # Copia un proyecto original en el commit fijado, sin historia.
@@ -101,18 +105,30 @@ paso "3/6 gentle-ai en el proyecto (método ODD, RDD, permisos, Engram)"
   --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
 node "$RAIZ/scripts/integrar.js" guardar-permisos --proyecto "$PROYECTO"
 
-paso "4/6 ECC en el proyecto (agentes, comandos, reglas, hooks)"
+paso "4/6 ECC en el proyecto (hooks por su instalador; agentes, comandos, skills y reglas según el perfil)"
 node "$RAIZ/scripts/integrar.js" preparar-ecc --proyecto "$PROYECTO"
+# Una instalación anterior de ECC con módulos que el perfil ya no usa (por ejemplo
+# los 72 agentes de agents-core) se retira primero con el desinstalador de ECC.
+ESTADO_ECC="$PROYECTO/.claude/ecc/install-state.json"
+if [ -f "$ESTADO_ECC" ] && node -e "
+  const s=require(process.argv[1]); const quiero=process.argv[2].split(',');
+  const hay=(s.resolution&&s.resolution.selectedModules)||[];
+  process.exit(hay.some((m)=>!quiero.includes(m))?0:1)" "$ESTADO_ECC" "$MODULOS"; then
+  echo "retirando módulos de ECC que el perfil ya no usa (desinstalador de ECC)"
+  (cd "$PROYECTO" && node "$CACHE/ecc/scripts/uninstall.js" --target claude-project >/dev/null)
+fi
 (cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
   --modules "$MODULOS" --enable-hooks >/dev/null)
-(cd "$PROYECTO" && node "$CACHE/ecc/scripts/install-apply.js" --target claude-project \
-  --skills "$SKILLS" >/dev/null)
+node "$RAIZ/scripts/integrar.js" copiar-ecc --proyecto "$PROYECTO" --perfiles "$PERFILES" --ecc "$CACHE/ecc"
 
 paso "5/6 Integración wildev-ai"
 node "$RAIZ/scripts/integrar.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES"
 
 paso "6/6 Verificación"
 node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"
+echo
+echo "Contexto que se carga al abrir el proyecto (aproximado):"
+node "$RAIZ/scripts/medir-contexto.js" --proyecto "$PROYECTO"
 
 if ! PATH="$PATH_ORIGINAL" command -v gentle-ai >/dev/null 2>&1 || ! PATH="$PATH_ORIGINAL" command -v engram >/dev/null 2>&1; then
   printf '\nAviso: %s no está en tu PATH. Los hooks llaman a gentle-ai y engram por su nombre.\nAgrega esta línea a tu ~/.bashrc o ~/.zshrc:\n  export PATH="%s:$PATH"\n' "$BIN" "$BIN"

@@ -40,11 +40,12 @@ Quedan activos, entre otros, la protección de configuración de linters, la rev
 | gentle-ai genera una caché en `.atl/` en cada mensaje | Resuelto: la integración la agrega a `.gitignore` |
 | El aviso de PATH salía aunque los binarios sí estaban disponibles | Resuelto |
 | La protección de configuración de ECC no cubre `pint.json` ni `phpstan.neon` | Pendiente: proponerlo a ECC en vez de duplicar el hook |
-| Contexto pesado: el bloque de gentle-ai en `.claude/CLAUDE.md` pesa unos 99 KB, y ECC agrega 80 agentes, 164 skills y 99 comandos | Pendiente fase 2: módulos bajo demanda de gentle-ai y curar ECC por stack |
+| Contexto pesado: el bloque de gentle-ai en `.claude/CLAUDE.md` pesa unos 99 KB, y ECC agrega 80 agentes, 164 skills y 99 comandos | Mejorado en 0.2: ECC se instala por piezas según el perfil (de unos 53 mil a 30 mil tokens). El bloque de gentle-ai sigue completo: sus módulos bajo demanda solo existen en instalación global y ahorraron cerca de un 7% |
 | `gentle-ai doctor` marca `gga` como faltante aunque el perfil no lo instala | Aviso esperado |
 
 ## Avisos conocidos
 
 - `.claude/ecc/install-state.json` y `.claude/mcp/engram.json` guardan rutas absolutas de la máquina donde se instaló. Son archivos de los instaladores originales y no afectan a los hooks; si cambias de carpeta, vuelve a correr `scripts/instalar.sh`.
 - `ecc doctor` marca `.claude/settings.json` como modificado. Es esperado: la integración lo ajusta.
-- La instalación de ECC trae sus 72 agentes, porque su instalador agrupa los agentes en un solo módulo. Curarlos por stack es trabajo de la fase 2.
+- Desde 0.2, el instalador de ECC solo pone sus hooks (`hooks-runtime`). Agentes, comandos, skills y reglas se copian tal cual desde el commit fijado de ECC, según el perfil, y quedan registrados en `.claude/wildev/ecc-copiados.json`. Si un proyecto tenía la instalación completa de 0.1, `instalar.sh` la retira primero con el desinstalador de ECC.
+- De las reglas comunes de ECC no se copian `agents.md`, `development-workflow.md` ni `performance.md`, porque chocan con el método de gentle-ai (ver `perfiles/nucleo.json`).

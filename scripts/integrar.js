@@ -5,6 +5,7 @@
 //
 //   node scripts/integrar.js guardar-permisos --proyecto <dir>
 //   node scripts/integrar.js aplicar --proyecto <dir> --perfiles nucleo,laravel
+//   node scripts/integrar.js copiar-ecc --proyecto <dir> --perfiles a,b --ecc <checkout de ECC>
 //   node scripts/integrar.js preparar-ecc --proyecto <dir>   (antes de reinstalar ECC)
 //   node scripts/integrar.js verificar --proyecto <dir>
 //
@@ -55,7 +56,13 @@ function combinarPerfiles(a, b) {
     },
     ecc: {
       modulos: unicos([...(ea.modulos || []), ...(eb.modulos || [])]),
+      agentes: unicos([...(ea.agentes || []), ...(eb.agentes || [])]),
+      comandos: unicos([...(ea.comandos || []), ...(eb.comandos || [])]),
       skills: unicos([...(ea.skills || []), ...(eb.skills || [])]),
+      reglas: {
+        comunes: unicos([...((ea.reglas || {}).comunes || []), ...((eb.reglas || {}).comunes || [])]),
+        lenguajes: unicos([...((ea.reglas || {}).lenguajes || []), ...((eb.reglas || {}).lenguajes || [])]),
+      },
       hooksDesactivados: { ...(ea.hooksDesactivados || {}), ...(eb.hooksDesactivados || {}) },
       entorno: { ...(ea.entorno || {}), ...(eb.entorno || {}) },
     },
@@ -135,6 +142,87 @@ function agregarHooksNube(hooks) {
   hooks.SessionStart.unshift({ matcher: 'startup|resume', hooks: [{ type: 'command', command: CMD_SYNC_IMPORTAR, timeout: 30 }] });
   hooks.Stop = hooks.Stop || [];
   hooks.Stop.push({ matcher: '', hooks: [{ type: 'command', command: CMD_SYNC_EXPORTAR, timeout: 30, async: true }] });
+}
+
+// ---------- contexto ligero: piezas sueltas de ECC ----------
+// El instalador de ECC trabaja por módulos enteros: pedir 13 skills trae unas 150,
+// y los agentes llegan los 72 juntos. ECC documenta en su README otra vía: copiar
+// del repositorio solo las piezas que se necesitan. wildev-ai usa el instalador de
+// ECC solo para sus hooks y copia el resto, sin cambiar ni un byte, según el perfil.
+// Lo copiado queda registrado en .claude/wildev/ecc-copiados.json para poder
+// actualizarlo o retirarlo sin tocar archivos que no sean suyos.
+
+const crypto = require('crypto');
+
+function sha256(ruta) { return crypto.createHash('sha256').update(fs.readFileSync(ruta)).digest('hex'); }
+
+function archivosDe(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const ruta = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...archivosDe(ruta)); else if (e.isFile()) out.push(ruta);
+  }
+  return out;
+}
+
+// Lista de pares [origen en ECC, destino relativo a .claude/] para un perfil.
+function planEcc(perfil, raizEcc) {
+  const plan = [];
+  const falta = [];
+  const e = perfil.ecc || {};
+  const agregar = (origen, destino) => {
+    if (!fs.existsSync(origen)) { falta.push(path.relative(raizEcc, origen)); return; }
+    if (fs.statSync(origen).isDirectory()) {
+      for (const f of archivosDe(origen)) plan.push([f, path.join(destino, path.relative(origen, f))]);
+    } else plan.push([origen, destino]);
+  };
+  for (const a of e.agentes || []) agregar(path.join(raizEcc, 'agents', `${a}.md`), path.join('agents', `${a}.md`));
+  for (const c of e.comandos || []) agregar(path.join(raizEcc, 'commands', `${c}.md`), path.join('commands', `${c}.md`));
+  for (const s of e.skills || []) agregar(path.join(raizEcc, 'skills', s), path.join('skills', s));
+  for (const r of (e.reglas || {}).comunes || []) agregar(path.join(raizEcc, 'rules', 'common', `${r}.md`), path.join('rules', 'ecc', 'common', `${r}.md`));
+  for (const l of (e.reglas || {}).lenguajes || []) agregar(path.join(raizEcc, 'rules', l), path.join('rules', 'ecc', l));
+  return { plan, falta };
+}
+
+function copiarEcc(proyecto, perfil, raizEcc) {
+  const r = rutas(proyecto);
+  const rutaRegistro = path.join(r.claude, 'wildev', 'ecc-copiados.json');
+  const previo = (leerJson(rutaRegistro, {}) || {}).archivos || {};
+  const { plan, falta } = planEcc(perfil, raizEcc);
+  const nuevos = {};
+  const conservados = [];
+  const omitidos = [];
+
+  for (const [origen, rel] of plan) {
+    const destino = path.join(r.claude, rel);
+    if (fs.existsSync(destino)) {
+      const actual = sha256(destino);
+      const eraNuestro = previo[rel] && previo[rel] === actual;
+      const igual = actual === sha256(origen);
+      if (!eraNuestro && !igual) { omitidos.push(rel); continue; }
+    }
+    fs.mkdirSync(path.dirname(destino), { recursive: true });
+    fs.copyFileSync(origen, destino);
+    nuevos[rel] = sha256(destino);
+  }
+
+  // Retira lo que copiamos antes y el perfil ya no pide, si nadie lo cambió.
+  let retirados = 0;
+  for (const [rel, hash] of Object.entries(previo)) {
+    if (nuevos[rel]) continue;
+    const destino = path.join(r.claude, rel);
+    if (!fs.existsSync(destino)) continue;
+    if (sha256(destino) !== hash) { conservados.push(rel); continue; }
+    fs.unlinkSync(destino);
+    retirados += 1;
+    let dir = path.dirname(destino);
+    while (dir.startsWith(r.claude) && dir !== r.claude && fs.readdirSync(dir).length === 0) {
+      fs.rmdirSync(dir); dir = path.dirname(dir);
+    }
+  }
+
+  escribirJson(rutaRegistro, { origen: 'ECC', archivos: nuevos });
+  return { copiados: Object.keys(nuevos).length, retirados, omitidos, conservados, falta };
 }
 
 // ---------- cachés que no deben subirse ----------
@@ -312,6 +400,17 @@ function principal(argv) {
     guardarPermisos(proyecto);
     return 0;
   }
+  if (sub === 'copiar-ecc') {
+    const perfiles = opcion(args, 'perfiles', 'nucleo').split(',').map((x) => x.trim()).filter(Boolean);
+    const raizEcc = path.resolve(opcion(args, 'ecc', ''));
+    if (!fs.existsSync(path.join(raizEcc, 'agents'))) throw new Error(`no encuentro ECC en ${raizEcc}`);
+    const res = copiarEcc(proyecto, resolverPerfiles(perfiles), raizEcc);
+    process.stdout.write(`✓ piezas de ECC copiadas según el perfil: ${res.copiados} archivos` + (res.retirados ? `, ${res.retirados} retirados` : '') + '\n');
+    for (const o of res.omitidos) process.stdout.write(`! no se tocó ${o}: ya existía y no lo puso wildev-ai\n`);
+    for (const c of res.conservados) process.stdout.write(`! se conservó ${c}: el perfil ya no lo pide, pero fue modificado\n`);
+    for (const f of res.falta) process.stdout.write(`! no existe en ECC: ${f}\n`);
+    return 0;
+  }
   if (sub === 'preparar-ecc') {
     const r = rutas(proyecto);
     const settings = leerJson(r.settings);
@@ -353,5 +452,5 @@ if (require.main === module) {
 
 module.exports = {
   combinarPermisos, hacerPortable, deshacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
-  guardarPermisos, mcpPortable, ignorarCaches, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
 };

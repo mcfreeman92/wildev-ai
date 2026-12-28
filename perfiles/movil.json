@@ -1,5 +1,33 @@
 {
   "descripcion": "Apps móviles: React Native, Android (Kotlin) e iOS (Swift). Se suma al perfil nucleo.",
   "hereda": "nucleo",
-  "ecc": { "skills": ["react-native-patterns", "kotlin-patterns", "kotlin-testing", "android-clean-architecture", "compose-multiplatform-patterns", "swiftui-patterns", "swift-concurrency-6-2", "swift-protocol-di-testing"] }
+  "ecc": {
+    "agentes": [
+      "react-reviewer",
+      "typescript-reviewer",
+      "kotlin-reviewer",
+      "kotlin-build-resolver",
+      "swift-reviewer",
+      "swift-build-resolver"
+    ],
+    "skills": [
+      "react-native-patterns",
+      "kotlin-patterns",
+      "kotlin-testing",
+      "android-clean-architecture",
+      "compose-multiplatform-patterns",
+      "swiftui-patterns",
+      "swift-concurrency-6-2",
+      "swift-protocol-di-testing"
+    ],
+    "reglas": {
+      "lenguajes": [
+        "react-native",
+        "react",
+        "typescript",
+        "kotlin",
+        "swift"
+      ]
+    }
+  }
 }

@@ -95,3 +95,45 @@ test('aplicar es idempotente sobre un proyecto ya instalado', () => {
   assert.strictEqual(md.split(w.MARCA_INICIO).length, 2);
   assert.ok(md.includes('Co-Authored-By: Claude'));
 });
+
+test('copiarEcc copia solo lo del perfil, respeta archivos ajenos y retira lo que ya no se pide', () => {
+  const ecc = fs.mkdtempSync(path.join(os.tmpdir(), 'ecc-'));
+  for (const [rel, txt] of [['agents/planner.md', 'p'], ['agents/otro.md', 'o'], ['commands/plan.md', 'c'],
+    ['skills/tdd-workflow/SKILL.md', 's'], ['skills/tdd-workflow/ref/a.md', 'r'], ['rules/common/testing.md', 't'],
+    ['rules/common/agents.md', 'x'], ['rules/php/coding-style.md', 'php']]) {
+    fs.mkdirSync(path.join(ecc, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(ecc, rel), txt);
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-'));
+  fs.mkdirSync(path.join(dir, '.claude', 'commands'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.claude', 'commands', 'plan.md'), 'mío');
+  const perfil = { ecc: { agentes: ['planner'], comandos: ['plan'], skills: ['tdd-workflow'], reglas: { comunes: ['testing'], lenguajes: ['php'] } } };
+
+  const r1 = w.copiarEcc(dir, perfil, ecc);
+  assert.deepStrictEqual(r1.omitidos, ['commands/plan.md']);
+  assert.strictEqual(fs.readFileSync(path.join(dir, '.claude', 'commands', 'plan.md'), 'utf8'), 'mío');
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'skills', 'tdd-workflow', 'ref', 'a.md')));
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'rules', 'ecc', 'php', 'coding-style.md')));
+  assert.ok(!fs.existsSync(path.join(dir, '.claude', 'agents', 'otro.md')));
+  assert.ok(!fs.existsSync(path.join(dir, '.claude', 'rules', 'ecc', 'common', 'agents.md')));
+
+  const r2 = w.copiarEcc(dir, { ecc: { agentes: ['planner'] } }, ecc);
+  assert.ok(r2.retirados >= 4);
+  assert.ok(!fs.existsSync(path.join(dir, '.claude', 'skills', 'tdd-workflow')));
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'agents', 'planner.md')));
+});
+
+test('medir-contexto cuenta listas y reglas sin "paths" como siempre cargadas', () => {
+  const { medir } = require('../scripts/medir-contexto.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-'));
+  const c = path.join(dir, '.claude');
+  fs.mkdirSync(path.join(c, 'rules', 'ecc', 'php'), { recursive: true });
+  fs.mkdirSync(path.join(c, 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(c, 'rules', 'ecc', 'siempre.md'), 'x'.repeat(400));
+  fs.writeFileSync(path.join(c, 'rules', 'ecc', 'php', 'a.md'), '---\npaths:\n  - "**/*.php"\n---\n' + 'y'.repeat(400));
+  fs.writeFileSync(path.join(c, 'agents', 'a.md'), '---\nname: a\ndescription: hace cosas\n---\ncuerpo largo que no cuenta');
+  const r = medir(dir);
+  assert.strictEqual(r.reglasSiempreArchivos, 1);
+  assert.strictEqual(r.reglasPorRutaArchivos, 1);
+  assert.strictEqual(r.agentes, 1);
+});

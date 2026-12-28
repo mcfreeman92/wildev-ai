@@ -22,7 +22,25 @@ wildev-ai está basado en estos proyectos y es compatible con ellos, pero no es 
    - Las instrucciones de los dos se contradicen (memoria, flujo de trabajo, atribución de commits); wildev-ai agrega un **contrato de integración** a `.claude/CLAUDE.md` que dice quién manda en cada caso, y desactiva los hooks de ECC que duplican a gentle-ai o Engram.
 3. **Funciona en la nube.** Todo lo que necesita queda dentro del repo (`.claude/`, `.mcp.json` y la memoria de Engram en `.engram/`), así que Claude Code en la web lo encuentra igual que tu laptop.
 
+4. **Carga solo lo que tu stack necesita.** El instalador de ECC trabaja por módulos enteros (pedir 13 skills trae unas 150, y los agentes llegan los 72 juntos). wildev-ai usa ese instalador solo para los hooks de ECC y copia, sin cambiar ni un byte, los agentes, comandos, skills y reglas que pide el perfil, que es la vía manual que el propio README de ECC documenta.
+
 Detalle de cada choque y su solución: [integracion/conflictos.md](integracion/conflictos.md).
+
+## Cuánto contexto usa
+
+Medido en velox-backend (Laravel) con `scripts/medir-contexto.js`, en tokens aproximados que Claude Code carga al abrir el proyecto, sin contar el `CLAUDE.md` propio del repo:
+
+| Pieza | 0.1 | 0.2 |
+| --- | ---: | ---: |
+| Instrucciones de gentle-ai (ODD, RDD, Engram) | 23.800 | 23.800 |
+| Contrato de wildev-ai | 1.000 | 1.000 |
+| Reglas de ECC siempre cargadas | 6.400 | 3.000 |
+| Lista de agentes | 4.700 (80) | 1.000 (18) |
+| Lista de skills | 13.100 (163) | 1.200 (21) |
+| Lista de comandos | 4.400 (99) | 300 (7) |
+| **Total** | **53.400** | **30.400** |
+
+Las instrucciones de gentle-ai son ahora casi el 80% del total. Su opción de módulos bajo demanda solo existe para instalaciones globales y en la prueba ahorró cerca de un 7%, así que por ahora se mantienen completas.
 
 ## Instalación
 
@@ -63,6 +81,7 @@ Abre tu proyecto en Claude Code y pide lo que necesites. El protocolo ODD de gen
 
 ```bash
 scripts/doctor.sh --proyecto /ruta/a/tu/proyecto     # diagnóstico de solo lectura de los cuatro
+node scripts/medir-contexto.js --proyecto /ruta/...  # cuánto contexto carga cada pieza
 scripts/actualizar-upstream.sh                       # qué cambió en los originales
 scripts/actualizar-upstream.sh --aplicar             # mover los pines al último commit
 npm test                                             # pruebas de la capa de integración
@@ -70,8 +89,8 @@ npm test                                             # pruebas de la capa de int
 
 ## Plan
 
-- **Fase 1 (esta versión, 0.1.1):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
-- **Fase 2:** curar los agentes y skills de ECC para cargar solo los de tu stack, y conectar los revisores de ECC como evidencia dentro de las lentes de revisión de gentle-ai.
+- **Fase 1 (0.1):** instalador único, perfiles por stack, capa de integración, soporte para la nube y diagnóstico.
+- **Fase 2 (en curso, 0.2):** contexto ligero (hecho: de unos 53 mil a 30 mil tokens); falta conectar los revisores de ECC como evidencia dentro de las lentes de revisión de gentle-ai y proponer a ECC que proteja `pint.json` y `phpstan.neon`.
 - **Fase 3:** aprendizaje continuo de ECC (instincts) guardado en Engram y aprobado por ti, y escaneo de seguridad del propio entorno.
 - **Fase 4:** soporte para otros agentes (Codex, OpenCode), que gentle-ai y ECC ya manejan.
 

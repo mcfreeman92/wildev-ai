@@ -1,5 +1,22 @@
 {
   "descripcion": "Vue / Nuxt. Se suma al perfil nucleo.",
   "hereda": "nucleo",
-  "ecc": { "skills": ["vue-patterns", "frontend-patterns", "frontend-a11y"] }
+  "ecc": {
+    "agentes": [
+      "typescript-reviewer",
+      "vue-reviewer"
+    ],
+    "skills": [
+      "vue-patterns",
+      "frontend-patterns",
+      "frontend-a11y"
+    ],
+    "reglas": {
+      "lenguajes": [
+        "vue",
+        "typescript",
+        "web"
+      ]
+    }
+  }
 }

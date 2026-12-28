@@ -1,5 +1,21 @@
 {
   "descripcion": "Laravel / PHP con MySQL. Se suma al perfil nucleo.",
   "hereda": "nucleo",
-  "ecc": { "skills": ["laravel-patterns", "laravel-tdd", "laravel-security", "laravel-verification", "mysql-patterns"] }
+  "ecc": {
+    "agentes": [
+      "php-reviewer"
+    ],
+    "skills": [
+      "laravel-patterns",
+      "laravel-tdd",
+      "laravel-security",
+      "laravel-verification",
+      "mysql-patterns"
+    ],
+    "reglas": {
+      "lenguajes": [
+        "php"
+      ]
+    }
+  }
 }

@@ -11,10 +11,27 @@
   },
   "ecc": {
     "modulos": [
-      "rules-core",
-      "agents-core",
-      "commands-core",
       "hooks-runtime"
+    ],
+    "agentes": [
+      "planner",
+      "architect",
+      "code-reviewer",
+      "security-reviewer",
+      "build-error-resolver",
+      "refactor-cleaner",
+      "database-reviewer",
+      "e2e-runner",
+      "doc-updater"
+    ],
+    "comandos": [
+      "plan",
+      "code-review",
+      "build-fix",
+      "refactor-clean",
+      "test-coverage",
+      "update-docs",
+      "quality-gate"
     ],
     "skills": [
       "tdd-workflow",
@@ -26,6 +43,18 @@
       "database-migrations",
       "e2e-testing"
     ],
+    "reglas": {
+      "comunes": [
+        "coding-style",
+        "security",
+        "testing",
+        "patterns",
+        "code-review",
+        "git-workflow",
+        "hooks"
+      ],
+      "lenguajes": []
+    },
     "hooksDesactivados": {
       "session:start": "Engram carga el contexto de sesiones anteriores",
       "pre:compact": "Engram guarda el estado antes de compactar",
@@ -41,6 +70,11 @@
     },
     "entorno": {
       "ECC_SESSION_START_CONTEXT": "off"
+    },
+    "notaReglasOmitidas": {
+      "agents": "manda usar agentes de inmediato; choca con las razones para delegar de gentle-ai",
+      "development-workflow": "su flujo de trabajo choca con ODD",
+      "performance": "su selección de modelos choca con la asignación de modelos de gentle-ai"
     }
   },
   "nube": {

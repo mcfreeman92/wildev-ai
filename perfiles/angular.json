@@ -1,5 +1,21 @@
 {
   "descripcion": "Angular. Se suma al perfil nucleo.",
   "hereda": "nucleo",
-  "ecc": { "skills": ["angular-developer", "frontend-patterns", "frontend-a11y"] }
+  "ecc": {
+    "agentes": [
+      "typescript-reviewer"
+    ],
+    "skills": [
+      "angular-developer",
+      "frontend-patterns",
+      "frontend-a11y"
+    ],
+    "reglas": {
+      "lenguajes": [
+        "angular",
+        "typescript",
+        "web"
+      ]
+    }
+  }
 }
