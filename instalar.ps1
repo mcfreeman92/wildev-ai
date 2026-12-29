@@ -97,8 +97,16 @@ function Instalar-Wildev {
   Titulo "2/4 Instalando wildev-ai"
   if (-not $Carpeta -or -not (Test-Path (Join-Path $Carpeta "scripts\instalar.sh"))) {
     $Carpeta = Join-Path $env:USERPROFILE "wildev-ai"
-    if (Test-Path (Join-Path $Carpeta ".git")) { git -C $Carpeta pull --ff-only | Out-Host }
+    # WILDEV_REF instala una version concreta (por ejemplo v0.8.2); sin ella, la ultima.
+    $ref = "main"
+    if ($env:WILDEV_REF) { $ref = $env:WILDEV_REF }
+    if (Test-Path (Join-Path $Carpeta ".git")) { git -C $Carpeta fetch --tags origin | Out-Host }
     else { git clone https://github.com/mcfreeman92/wildev-ai $Carpeta | Out-Host }
+    git -C $Carpeta -c advice.detachedHead=false checkout -q $ref | Out-Host
+    if ($LASTEXITCODE -ne 0) { Mal "no pude descargar la version $ref de wildev-ai en $Carpeta"; return 1 }
+    # Las versiones (etiquetas) son fijas; las ramas se actualizan.
+    cmd /c "git -C `"$Carpeta`" symbolic-ref -q HEAD >nul 2>&1"
+    if ($LASTEXITCODE -eq 0) { git -C $Carpeta pull --ff-only | Out-Host }
     if (-not (Test-Path (Join-Path $Carpeta "scripts\instalar.sh"))) { Mal "no pude descargar wildev-ai en $Carpeta"; return 1 }
   }
   $instalar = (Join-Path $Carpeta "scripts\instalar.sh") -replace "\\", "/"

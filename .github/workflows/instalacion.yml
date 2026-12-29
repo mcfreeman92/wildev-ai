@@ -1,0 +1,77 @@
+# Prueba los comandos de instalación que van escritos en el release y, en main,
+# publica o actualiza los releases desde versiones/X.Y.Z.md.
+name: instalacion
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['versiones/**', 'instalar.ps1', 'instalar.cmd', 'scripts/**', '.github/workflows/instalacion.yml']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comando de Windows del release, respondiendo sus preguntas
+        shell: powershell
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          # Si la etiqueta aun no existe, se prueba con la rama.
+          $ref = ""
+          git ls-remote --exit-code --tags origin "v$version" | Out-Null
+          if ($LASTEXITCODE -ne 0) { $ref = $env:GITHUB_REF_NAME }
+          $comando = (node scripts/comandos-release.js powershell $ref | Out-String).Trim()
+          Write-Host $comando
+          Set-Location $env:RUNNER_TEMP
+          @("s", "", "2") | powershell -NoProfile -ExecutionPolicy Bypass -Command $comando
+          $proyecto = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "mi-primer-proyecto"
+          if (-not (Test-Path "$proyecto\.claude\agents\cpp-reviewer.md")) { Write-Host "el proyecto quedo sin instalar"; exit 1 }
+          exit 0
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: false
+      - name: Comandos de Linux y macOS del release
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          ref=""
+          git ls-remote --exit-code --tags origin "v$version" >/dev/null || ref="$GITHUB_REF_NAME"
+          node scripts/comandos-release.js bash $ref > "$RUNNER_TEMP/instalar.sh"
+          cat "$RUNNER_TEMP/instalar.sh"
+          bash -e "$RUNNER_TEMP/instalar.sh"
+          test -f "$HOME/mi-proyecto/.claude/wildev/instalacion.json"
+
+  publicar:
+    needs: [windows, unix]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear o actualizar releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          actual="$(node -p 'require("./package.json").version')"
+          for notas in versiones/*.md; do
+            v="$(basename "$notas" .md)"
+            if gh release view "v$v" >/dev/null 2>&1; then
+              gh release edit "v$v" --notes-file "$notas"
+            elif [ "$v" = "$actual" ]; then
+              gh release create "v$v" --target "$GITHUB_SHA" --title "wildev-ai $v" --notes-file "$notas" --latest
+            fi
+          done
