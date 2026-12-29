@@ -70,7 +70,8 @@ function Instalar-Wildev {
 
   if (-not (Existe "claude")) {
     Write-Host "  Instalando Claude Code (no muestra avance mientras descarga)..."
-    try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression } catch { Write-Host "  $($_.Exception.Message)" }
+    # En otro proceso: si el instalador oficial falla y sale, no se lleva a este.
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex" | Out-Host
     Refrescar-Path
   }
   if (Existe "claude") { Bien "Claude Code" }
@@ -122,6 +123,8 @@ function Instalar-Wildev {
     }
     if (-not $Perfiles) { $Perfiles = "nucleo" }
   }
+  # PowerShell convierte "-Perfiles cpp,qt" en una lista; aqui se vuelve a unir con comas.
+  $Perfiles = ($Perfiles -split "[ ,]+" | Where-Object { $_ }) -join ","
   New-Item -ItemType Directory -Force $Proyecto | Out-Null
   $Proyecto = (Resolve-Path $Proyecto).Path
   # Por cmd: PowerShell 5.1 trata como error lo que git escribe en stderr.
@@ -139,6 +142,7 @@ function Instalar-Wildev {
   return 0
 }
 
-$resultado = Instalar-Wildev -Proyecto $Proyecto -Perfiles $Perfiles -SinPreguntas:$SinPreguntas -Carpeta $PSScriptRoot
+# El ultimo valor es el codigo de salida, por si algo de dentro escribe de mas.
+$resultado = @(Instalar-Wildev -Proyecto $Proyecto -Perfiles $Perfiles -SinPreguntas:$SinPreguntas -Carpeta $PSScriptRoot)[-1]
 # Con "irm | iex" no se usa exit: cerraria la ventana de quien instala.
 if ($PSCommandPath) { exit $resultado }
