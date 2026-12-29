@@ -31,10 +31,13 @@ function rutasOc(proyecto) {
   };
 }
 
+// Ruta absoluta a engram (o engram.exe), de Linux, macOS o Windows.
+const esRutaEngram = (ruta) => /^(\/|[A-Za-z]:[\\/]).*[\\/]engram(\.exe)?$/i.test(ruta);
+
 // El plugin de Engram de gentle-ai trae escrita la ruta absoluta del binario
 // (se puede cambiar con ENGRAM_BIN). Se deja que lo busque en el PATH.
 function pluginPortable(texto) {
-  return texto.replace(/(const ENGRAM_BIN = optionalEnvironmentValue\(process\.env\.ENGRAM_BIN\) \?\? )"\/[^"]*"/, '$1"engram"');
+  return texto.replace(/(const ENGRAM_BIN = optionalEnvironmentValue\(process\.env\.ENGRAM_BIN\) \?\? )"(?:\/|[A-Za-z]:)[^"]*"/, '$1"engram"');
 }
 
 function planOpencode(perfil, raizEcc, dirGentle) {
@@ -96,7 +99,7 @@ function armarConfig(actual, gentle, agentesEcc, previo) {
   const engram = (gentle.mcp || {}).engram;
   if (engram) {
     const comando = [...(engram.command || [])];
-    if (comando.length && path.isAbsolute(comando[0]) && path.basename(comando[0]) === 'engram') comando[0] = 'engram';
+    if (comando.length && esRutaEngram(comando[0])) comando[0] = 'engram';
     cfg.mcp.engram = { ...engram, command: comando };
   }
   cfg.instructions = w.unicos([...(cfg.instructions || []), ...INSTRUCCIONES]);
@@ -153,7 +156,7 @@ function verificar(proyecto) {
   }
   ok(faltan.length === 0, `los prompts de los agentes existen${faltan.length ? ` (faltan: ${faltan.join(', ')})` : ''}`);
   const plugin = path.join(r.oc, 'plugins', 'engram.ts');
-  ok(!fs.existsSync(plugin) || !/ENGRAM_BIN\) \?\? "\//.test(fs.readFileSync(plugin, 'utf8')), 'el plugin de Engram no usa rutas absolutas');
+  ok(!fs.existsSync(plugin) || !/ENGRAM_BIN\) \?\? "(\/|[A-Za-z]:)/.test(fs.readFileSync(plugin, 'utf8')), 'el plugin de Engram no usa rutas absolutas');
   const raiz = path.join(proyecto, 'AGENTS.md');
   if (fs.existsSync(raiz) && fs.readFileSync(raiz, 'utf8').includes('<!-- wildev-ai:codex -->')) {
     ok(true, 'AGENTS.md de la raíz es de Codex: el contrato de OpenCode le dice que lo ignore');
@@ -196,4 +199,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { pluginPortable, planOpencode, armarConfig, contratoOpencode, aplicar, verificar, INSTRUCCIONES };
+module.exports = { esRutaEngram, pluginPortable, planOpencode, armarConfig, contratoOpencode, aplicar, verificar, INSTRUCCIONES };

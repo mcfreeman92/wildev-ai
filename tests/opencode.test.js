@@ -38,3 +38,11 @@ test('un agente del usuario con el mismo nombre que uno de ECC no se pisa', () =
   assert.strictEqual(cfg.agent['code-reviewer'].prompt, 'mío');
   assert.ok(!gestionados.includes('code-reviewer'));
 });
+
+test('reconoce la ruta de Engram también en Windows', () => {
+  const { esRutaEngram, pluginPortable } = require('../scripts/integrar-opencode.js');
+  for (const r of ['/home/a/.local/bin/engram', 'C:\\Users\\a\\.local\\bin\\engram.exe']) assert.ok(esRutaEngram(r), r);
+  assert.ok(!esRutaEngram('engram'));
+  const linea = 'const ENGRAM_BIN = optionalEnvironmentValue(process.env.ENGRAM_BIN) ?? "C:\\\\Users\\\\a\\\\engram.exe"';
+  assert.ok(pluginPortable(linea).endsWith('?? "engram"'));
+});
