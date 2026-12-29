@@ -124,7 +124,8 @@ function Instalar-Wildev {
   }
   New-Item -ItemType Directory -Force $Proyecto | Out-Null
   $Proyecto = (Resolve-Path $Proyecto).Path
-  git -C $Proyecto rev-parse --show-toplevel 2>$null | Out-Null
+  # Por cmd: PowerShell 5.1 trata como error lo que git escribe en stderr.
+  cmd /c "git -C `"$Proyecto`" rev-parse --show-toplevel >nul 2>&1"
   if ($LASTEXITCODE -ne 0) { git -C $Proyecto init -q }
   & $bash $instalar --proyecto ($Proyecto -replace "\\", "/") --perfiles $Perfiles | Out-Host
   if ($LASTEXITCODE -ne 0) { Mal "la instalacion en el proyecto fallo (mira el mensaje de arriba)"; return 1 }
