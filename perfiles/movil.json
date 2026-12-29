@@ -1,5 +1,5 @@
 {
-  "descripcion": "Apps móviles: React Native, Android (Kotlin) e iOS (Swift). Se suma al perfil nucleo.",
+  "descripcion": "Apps móviles: React Native, Flutter (Dart), Android (Kotlin) e iOS (Swift). Se suma al perfil nucleo.",
   "hereda": "nucleo",
   "ecc": {
     "agentes": [
@@ -8,7 +8,9 @@
       "kotlin-reviewer",
       "kotlin-build-resolver",
       "swift-reviewer",
-      "swift-build-resolver"
+      "swift-build-resolver",
+      "flutter-reviewer",
+      "dart-build-resolver"
     ],
     "skills": [
       "react-native-patterns",
@@ -18,7 +20,9 @@
       "compose-multiplatform-patterns",
       "swiftui-patterns",
       "swift-concurrency-6-2",
-      "swift-protocol-di-testing"
+      "swift-protocol-di-testing",
+      "dart-flutter-patterns",
+      "flutter-dart-code-review"
     ],
     "reglas": {
       "lenguajes": [
@@ -26,8 +30,14 @@
         "react",
         "typescript",
         "kotlin",
-        "swift"
+        "swift",
+        "dart"
       ]
-    }
+    },
+    "comandos": [
+      "flutter-build",
+      "flutter-review",
+      "flutter-test"
+    ]
   }
 }

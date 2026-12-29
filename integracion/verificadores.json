@@ -16,7 +16,8 @@
     { "archivos": "*.kt, *.kts", "agente": "kotlin-reviewer" },
     { "archivos": "*.swift", "agente": "swift-reviewer" },
     { "archivos": "*.cpp, *.cc, *.cxx, *.hpp, *.h", "agente": "cpp-reviewer" },
-    { "archivos": "*.cs", "agente": "csharp-reviewer" }
+    { "archivos": "*.cs", "agente": "csharp-reviewer" },
+    { "archivos": "*.dart", "agente": "flutter-reviewer" }
   ],
   "porDefecto": "code-reviewer"
 }

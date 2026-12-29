@@ -91,10 +91,14 @@ Perfiles disponibles (se pueden combinar con comas, por ejemplo `laravel,vue`):
 | `laravel` | Laravel / PHP con MySQL |
 | `angular` | Angular |
 | `vue` | Vue / Nuxt |
-| `movil` | React Native, Android (Kotlin) e iOS (Swift) |
+| `movil` | React Native, Flutter (Dart), Android (Kotlin) e iOS (Swift) |
 | `cpp` | C++ con CMake |
 | `csharp` | C# / .NET |
 | `qt` | Qt: las piezas de C++ (ECC no trae contenido propio de Qt) |
+
+### Flutter
+
+El perfil `movil` trae lo de Flutter y Dart de ECC, pero el instalador no instala el SDK de Flutter. Instálalo con la [guía oficial](https://docs.flutter.dev/get-started/install/windows) y comprueba con `flutter doctor`.
 
 ### Visual Studio y Qt Creator
 
@@ -168,7 +172,7 @@ scripts/probar-ejemplo.sh laravel laravel claude-code,codex,opencode  # instalac
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
 - **Fase 4 (0.6 y 0.7):** Codex y OpenCode en el mismo proyecto, y revisión de que cada persona entre con su propia cuenta.
-- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos.
+- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos. En 0.8.1, Flutter en el perfil `movil`.
 
 ## Autoría
 

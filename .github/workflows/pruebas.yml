@@ -24,9 +24,9 @@ jobs:
           $ajustes = "$env:USERPROFILE\.claude\settings.json"
           New-Item -ItemType Directory -Force (Split-Path $ajustes) | Out-Null
           Set-Content -Encoding ASCII $ajustes '{"permissions":{"defaultMode":"plan"}}'
-          .\instalar.ps1 -SinPreguntas -Proyecto "$env:RUNNER_TEMP\primer proyecto" -Perfiles cpp,csharp,qt
+          .\instalar.ps1 -SinPreguntas -Proyecto "$env:RUNNER_TEMP\primer proyecto" -Perfiles cpp,csharp,qt,movil
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not (Test-Path "$env:RUNNER_TEMP\primer proyecto\.claude\agents\csharp-reviewer.md")) { Write-Host "el proyecto quedo sin instalar"; exit 1 }
+          if (-not ((Test-Path "$env:RUNNER_TEMP\primer proyecto\.claude\agents\csharp-reviewer.md") -and (Test-Path "$env:RUNNER_TEMP\primer proyecto\.claude\commands\flutter-build.md"))) { Write-Host "el proyecto quedo sin instalar"; exit 1 }
           $modo = (Get-Content $ajustes -Raw | ConvertFrom-Json).permissions.defaultMode
           if ($modo -ne "plan") { Write-Host "el modo de permisos quedo en: $modo"; exit 1 }
       - run: npm test

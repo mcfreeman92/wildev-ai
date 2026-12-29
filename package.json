@@ -1,6 +1,6 @@
 {
   "name": "wildev-ai",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "Entorno de desarrollo con IA que integra gentle-ai, Engram y ECC para Claude Code",
   "license": "MIT",

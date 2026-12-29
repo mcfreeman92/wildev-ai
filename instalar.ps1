@@ -114,7 +114,7 @@ function Instalar-Wildev {
   }
   if (-not $Perfiles) {
     $lista = @("nucleo", "cpp", "csharp", "qt", "laravel", "angular", "vue", "movil")
-    $nombres = @("General / todavia no se", "C++", "C# / .NET", "Qt (C++)", "Laravel / PHP", "Angular", "Vue", "Apps moviles")
+    $nombres = @("General / todavia no se", "C++", "C# / .NET", "Qt (C++)", "Laravel / PHP", "Angular", "Vue", "Apps moviles (React Native, Flutter, Android, iOS)")
     if (-not $SinPreguntas) {
       for ($i = 0; $i -lt $lista.Count; $i++) { Write-Host "  $($i + 1). $($nombres[$i])" }
       $elegidos = (Read-Host "Que vas a programar? (numero, o varios separados por coma; Enter = 1)") -split "," |
@@ -134,6 +134,9 @@ function Instalar-Wildev {
   if ($LASTEXITCODE -ne 0) { Mal "la instalacion en el proyecto fallo (mira el mensaje de arriba)"; return 1 }
 
   Titulo "4/4 Listo: como empezar"
+  if (($Perfiles -split ",") -contains "movil" -and -not (Existe "flutter")) {
+    Write-Host "  Para Flutter falta su SDK: https://docs.flutter.dev/get-started/install/windows"
+  }
   Write-Host "  1. Cierra esta ventana y abre una terminal nueva."
   Write-Host "  2. Escribe:  cd `"$Proyecto`""
   Write-Host "  3. Escribe:  claude"

@@ -14,6 +14,12 @@ test('los perfiles cpp, csharp y qt suman nucleo', () => {
   }
 });
 
+test('el perfil movil incluye Flutter', () => {
+  const p = resolverPerfiles(['movil']);
+  assert.ok(p.ecc.agentes.includes('flutter-reviewer'));
+  assert.ok(p.ecc.reglas.lenguajes.includes('dart'));
+});
+
 function preparar(inicial) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-modo-'));
   const ruta = path.join(home, '.claude', 'settings.json');
