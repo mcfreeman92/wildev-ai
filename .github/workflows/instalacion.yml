@@ -23,7 +23,11 @@ jobs:
           $comando = (node scripts/comandos-release.js powershell $ref | Out-String).Trim()
           Write-Host $comando
           Set-Location $env:RUNNER_TEMP
-          @("s", "", "2") | powershell -NoProfile -ExecutionPolicy Bypass -Command $comando
+          # Codificado: con -Command, PowerShell 5.1 pierde las comillas y se probaria otra cosa.
+          $codificado = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($comando))
+          @("s", "", "2") | powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $codificado
+          $instalado = git -C "$env:USERPROFILE\wildev-ai" rev-parse HEAD
+          if ($instalado -ne $env:GITHUB_SHA) { Write-Host "se instalo $instalado y no $env:GITHUB_SHA"; exit 1 }
           $proyecto = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "mi-primer-proyecto"
           if (-not (Test-Path "$proyecto\.claude\agents\cpp-reviewer.md")) { Write-Host "el proyecto quedo sin instalar"; exit 1 }
           # El comando wildev, en una terminal nueva de PowerShell.
