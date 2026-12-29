@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prueba wildev-ai sobre un proyecto de ejemplo, en una carpeta temporal y con
-# un HOME temporal, sin tocar ningún proyecto real ni tu ~/.claude.
+# un HOME temporal (en Windows también USERPROFILE y AppData), sin tocar ningún
+# proyecto real ni tu ~/.claude.
 #   scripts/probar-ejemplo.sh [ejemplo] [perfiles] [agentes]
 #   scripts/probar-ejemplo.sh laravel laravel claude-code,codex
 set -euo pipefail
@@ -20,6 +21,15 @@ git -C "$PROYECTO" -c user.name=wildev -c user.email=wildev@example.invalid comm
 export WILDEV_CACHE="${WILDEV_CACHE:-$HOME/.cache/wildev-ai}"
 export HOME="$TMP/home"
 mkdir -p "$HOME"
+# En Windows, Node y Go no miran HOME sino USERPROFILE y AppData.
+if command -v cygpath >/dev/null 2>&1; then
+  mkdir -p "$HOME/AppData/Roaming" "$HOME/AppData/Local"
+  export USERPROFILE="$(cygpath -w "$HOME")"
+  export APPDATA="$(cygpath -w "$HOME/AppData/Roaming")"
+  export LOCALAPPDATA="$(cygpath -w "$HOME/AppData/Local")"
+  unset HOMEDRIVE HOMEPATH
+fi
+unset GOPATH GOBIN GOCACHE CLAUDE_CONFIG_DIR CODEX_HOME ENGRAM_DATA_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
 export DO_NOT_TRACK=1 GENTLE_AI_TELEMETRY=0
 
 "$RAIZ/scripts/instalar.sh" --proyecto "$PROYECTO" --perfiles "$PERFILES" --agentes "$AGENTES_IA"

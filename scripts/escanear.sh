@@ -24,7 +24,7 @@ if ! cmp -s "$RAIZ/integracion/agentshield/package-lock.json" "$DIR/package-lock
   cp "$RAIZ/integracion/agentshield/package.json" "$RAIZ/integracion/agentshield/package-lock.json" "$DIR/"
   (cd "$DIR" && npm ci --ignore-scripts --omit=dev --no-audit --no-fund >/dev/null)
 fi
-VERSION="$(node -p "require('$DIR/node_modules/ecc-agentshield/package.json').version")"
+VERSION="$(node -p "require(process.argv[1]).version" "$DIR/node_modules/ecc-agentshield/package.json")"
 
 INFORME="$(mktemp)"; trap 'rm -f "$INFORME"' EXIT
 # AgentShield sale con código distinto de 0 cuando encuentra algo; eso no es un error aquí.

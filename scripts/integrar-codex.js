@@ -39,11 +39,13 @@ function separar(toml) {
 // Las rutas absolutas que escribe gentle-ai no sirven en otra máquina. Codex resuelve
 // las relativas desde la carpeta .codex, y busca engram en el PATH por su nombre.
 function configPortable(toml, dirCodex) {
-  const prefijo = path.resolve(dirCodex) + path.sep;
+  // En Windows la ruta puede venir con "\", "\\" (escapada en TOML) o "/".
+  const normal = (s) => s.split(path.sep).join('/').replace(/\/{2,}/g, '/');
+  const prefijo = `${normal(path.resolve(dirCodex))}/`;
   let { arriba, resto } = separar(toml);
   arriba = arriba.map((l) => {
     const m = l.match(/^(\s*(?:model_instructions_file|experimental_compact_prompt_file)\s*=\s*)"([^"]+)"\s*$/);
-    if (m && m[2].startsWith(prefijo)) return `${m[1]}"${m[2].slice(prefijo.length).split(path.sep).join('/')}"`;
+    if (m && normal(m[2]).startsWith(prefijo)) return `${m[1]}"${normal(m[2]).slice(prefijo.length)}"`;
     return l;
   });
   if (!arriba.some((l) => /^\s*project_doc_max_bytes\s*=/.test(l))) {
@@ -53,7 +55,7 @@ function configPortable(toml, dirCodex) {
   resto = resto.map((l) => {
     if (/^\s*\[/.test(l)) enEngram = /^\s*\[mcp_servers\.engram\]\s*$/.test(l);
     const m = enEngram && l.match(/^(\s*command\s*=\s*)"([^"]+)"\s*$/);
-    if (m && path.isAbsolute(m[2]) && path.basename(m[2]) === 'engram') return `${m[1]}"engram"`;
+    if (m && path.isAbsolute(m[2]) && /^engram(\.exe)?$/i.test(path.basename(m[2]))) return `${m[1]}"engram"`;
     return l;
   });
   return [...arriba, ...resto].join('\n');
@@ -164,7 +166,7 @@ function verificar(proyecto) {
   const ok = (c, t) => res.push({ ok: !!c, texto: t });
   const config = fs.existsSync(r.config) ? fs.readFileSync(r.config, 'utf8') : '';
   ok(config, '.codex/config.toml existe');
-  const absolutas = config.split('\n').filter((l) => /=\s*"\//.test(l));
+  const absolutas = config.split('\n').filter((l) => /=\s*"(\/|[A-Za-z]:|\\)/.test(l));
   ok(config && absolutas.length === 0, `.codex/config.toml sin rutas absolutas (${absolutas.length} encontradas)`);
   ok(/\[mcp_servers\.engram\][^[]*command\s*=\s*"engram"/.test(config), 'Engram declarado para Codex por su nombre');
   const m = config.match(/^\s*project_doc_max_bytes\s*=\s*(\d+)/m);

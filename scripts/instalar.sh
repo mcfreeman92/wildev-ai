@@ -53,7 +53,9 @@ command -v npm >/dev/null || falla "falta npm"
 [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 18 ] || falla "se necesita node 18 o más"
 [ "$SOLO_BINARIOS" = 1 ] || git -C "$PROYECTO" rev-parse --show-toplevel >/dev/null 2>&1 || falla "$PROYECTO no es un repositorio git"
 
-pin() { node -p "require('$RAIZ/upstream.lock.json').proyectos['$1'].$2"; }
+# Las rutas van como argumento y no dentro del código: Git Bash (Windows) convierte
+# /c/... a C:/... solo en los argumentos y variables de entorno.
+pin() { node -p "require(process.argv[1]).proyectos['$1'].$2" "$RAIZ/upstream.lock.json"; }
 PERFIL_JSON="$(node "$RAIZ/scripts/integrar.js" perfil --perfiles "$PERFILES")"
 campo() { node -e "const p=JSON.parse(process.argv[1]);const v=$1;process.stdout.write(Array.isArray(v)?v.join(','):String(v))" "$PERFIL_JSON"; }
 COMPONENTES="$(campo 'p.gentleAi.componentes')"
@@ -81,6 +83,9 @@ traer() {
   else
     rm -rf "$dir"; mkdir -p "$dir"
     git -C "$dir" init -q
+    # Sin conversión a CRLF: lo que se compila y copia debe ser igual al original.
+    git -C "$dir" config core.autocrlf false
+    git -C "$dir" config core.longpaths true
     git -C "$dir" remote add origin "$repo"
     GIT_LFS_SKIP_SMUDGE=1 git -C "$dir" fetch -q --depth 1 origin "$commit"
     GIT_LFS_SKIP_SMUDGE=1 git -C "$dir" checkout -q FETCH_HEAD
@@ -93,11 +98,14 @@ compilar() {
   command -v go >/dev/null || falla "falta $binario y no hay go para compilarlo"
   traer "$nombre"
   mkdir -p "$BIN"
-  (cd "$CACHE/$nombre" && go build -o "$BIN/$binario" "$paquete")
+  (cd "$CACHE/$nombre" && go build -o "$BIN/$binario$(go env GOEXE)" "$paquete")
 }
 
 mkdir -p "$CACHE"
 export PATH="$BIN:$PATH"
+
+# En Windows "command -v" puede omitir el .exe, y gentle-ai exige el archivo exacto.
+ruta_engram() { local r; r="$(command -v engram)"; if [ -f "$r.exe" ]; then r="$r.exe"; fi; printf %s "$r"; }
 
 paso "1/6 Binarios de gentle-ai y Engram"
 compilar gentle-ai ./cmd/gentle-ai gentle-ai
@@ -110,13 +118,13 @@ traer ecc
 
 paso "3/6 gentle-ai en el proyecto (método ODD, RDD, permisos, Engram)"
 if usa claude-code; then
-  (cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
+  (cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(ruta_engram)" \
     gentle-ai install --agent claude-code --scope workspace \
     --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
   node "$RAIZ/scripts/integrar.js" guardar-permisos --proyecto "$PROYECTO"
 fi
 if usa codex; then
-  (cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
+  (cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(ruta_engram)" \
     gentle-ai install --agent codex --scope workspace \
     --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
 fi
@@ -126,7 +134,7 @@ if usa opencode; then
   COPIA_OC="$CACHE/opencode-gentle"
   mkdir -p "$COPIA_OC"
   (cd "$COPIA_OC" && HOME="$COPIA_OC" XDG_CONFIG_HOME="$COPIA_OC/.config" GENTLE_AI_HOME="$COPIA_OC/.gentle-ai" \
-    GENTLE_AI_ENGRAM_BIN="$(command -v engram)" \
+    GENTLE_AI_ENGRAM_BIN="$(ruta_engram)" \
     gentle-ai install --agent opencode --scope global \
     --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
 fi

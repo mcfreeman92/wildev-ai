@@ -25,7 +25,7 @@ Encontrados al instalar los tres en un proyecto Laravel de prueba el 28 de dicie
 | Hook | Por qué |
 | --- | --- |
 | `session:start`, `pre:compact`, `stop:session-end` | Engram ya carga y guarda el contexto |
-| `stop:evaluate-session`, `pre:observe:continuous-learning` | Guarda fuera del repo (se pierde en la nube) y lanza otro Claude en segundo plano que gasta los límites del plan. Desde 0.5, lo aprendido va a Engram con `/learn-eval` y la aprobación del usuario |
+| `stop:evaluate-session`, `pre:observe`, `post:observe:continuous-learning` | Guarda fuera del repo (se pierde en la nube) y lanza otro Claude en segundo plano que gasta los límites del plan. Desde 0.5, lo aprendido va a Engram con `/learn-eval` y la aprobación del usuario |
 | `pre:edit-write:gateguard-fact-force`, `pre:bash:gateguard-fact-force` | Niegan la primera edición o el primer comando de cada sesión para pedir hechos; ODD ya exige explorar antes de actuar |
 | `pre:bash:tmux-reminder`, `pre:bash:auto-tmux-dev` | En la nube no hay tmux, y el segundo reescribe comandos |
 | `stop:desktop-notify` | No aplica en la nube |

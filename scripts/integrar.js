@@ -104,10 +104,22 @@ function combinarPermisos(guardados, actuales) {
 
 const RUTA_PORTABLE = "(process.env.CLAUDE_PROJECT_DIR?require('path').join(process.env.CLAUDE_PROJECT_DIR,'.claude'):'')";
 
+// Windows nombra una misma carpeta de varias formas (nombre corto 8.3 como
+// USUARI~1, o la unidad en minúscula): se comparan las rutas ya resueltas.
+function rutaReal(ruta) {
+  try { return fs.realpathSync.native(ruta); } catch (_) { return ruta; }
+}
+
+function canonica(ruta) {
+  const real = path.resolve(rutaReal(ruta));
+  return process.platform === 'win32' ? real.toLowerCase() : real;
+}
+
 function hacerPortable(comando, rutaClaude) {
   if (typeof comando !== 'string') return comando;
-  const b64 = Buffer.from(rutaClaude, 'utf8').toString('base64');
-  return comando.split(`Buffer.from('${b64}','base64').toString('utf8')`).join(RUTA_PORTABLE);
+  const buscada = canonica(rutaClaude);
+  return comando.replace(/Buffer\.from\('([A-Za-z0-9+/=]+)','base64'\)\.toString\('utf8'\)/g,
+    (todo, b64) => (canonica(Buffer.from(b64, 'base64').toString('utf8')) === buscada ? RUTA_PORTABLE : todo));
 }
 
 // Inverso de hacerPortable: antes de volver a correr el instalador de ECC hay que
@@ -115,7 +127,7 @@ function hacerPortable(comando, rutaClaude) {
 // niega a actualizarlos.
 function deshacerPortable(comando, rutaClaude) {
   if (typeof comando !== 'string') return comando;
-  const b64 = Buffer.from(rutaClaude, 'utf8').toString('base64');
+  const b64 = Buffer.from(rutaReal(rutaClaude), 'utf8').toString('base64');
   return comando.split(RUTA_PORTABLE).join(`Buffer.from('${b64}','base64').toString('utf8')`);
 }
 
@@ -127,6 +139,15 @@ function recorrerComandos(hooks, funcion) {
       }
     }
   }
+}
+
+// En Windows, gentle-ai escribe en PowerShell el hook que refresca su registro de
+// skills, y ese comando no existe en la nube (Linux). Volvemos a la forma de bash que
+// gentle-ai usa en los demás sistemas; en Windows, Claude Code la corre con Git Bash.
+const CMD_SKILLS = 'gentle-ai skill-registry refresh --quiet --no-gitignore --cwd "${CLAUDE_PROJECT_DIR:-$PWD}" || true';
+
+function sinPowershell(comando) {
+  return comando.startsWith('powershell ') && comando.includes('gentle-ai skill-registry refresh') ? CMD_SKILLS : comando;
 }
 
 // ---------- memoria en la nube: Engram Git Sync ----------
@@ -194,7 +215,9 @@ function copiarConRegistro(base, plan, rutaRegistro, origenNombre = 'ECC') {
   const conservados = [];
   const omitidos = [];
 
-  for (const [origen, rel] of plan) {
+  for (const [origen, relLocal] of plan) {
+    // Siempre con "/": el registro viaja con el repo y se lee en otros sistemas.
+    const rel = relLocal.split(path.sep).join('/');
     const destino = path.join(base, rel);
     if (fs.existsSync(destino)) {
       const actual = sha256(destino);
@@ -247,7 +270,7 @@ function aplicarHookify(proyecto, perfil, settings) {
     const origen = path.join(RAIZ_WILDEV, 'integracion', 'hookify', nombre);
     if (!fs.existsSync(origen)) throw new Error(`no existe la regla de Hookify ${nombre}`);
     const destino = path.join(r.claude, nombre);
-    const nuevo = fs.readFileSync(origen, 'utf8');
+    const nuevo = fs.readFileSync(origen, 'utf8').replace(/\r\n/g, '\n');
     if (!fs.existsSync(destino) || fs.readFileSync(destino, 'utf8') !== nuevo) {
       fs.mkdirSync(r.claude, { recursive: true });
       fs.writeFileSync(destino, nuevo);
@@ -397,6 +420,11 @@ function aplicar(proyecto, nombresPerfiles) {
   recorrerComandos(settings.hooks, (c) => hacerPortable(c, path.resolve(r.claude)));
   if (JSON.stringify(settings.hooks) !== antes) cambios.push('hooks de ECC sin rutas absolutas (funcionan en la nube)');
 
+  if (JSON.stringify(settings.hooks).includes('powershell -NoProfile')) {
+    recorrerComandos(settings.hooks, sinPowershell);
+    cambios.push('hook de gentle-ai en bash en vez de PowerShell (funciona en la nube)');
+  }
+
   quitarHooksPropios(settings.hooks);
   if (perfil.nube && perfil.nube.engramGitSync) {
     agregarHooksNube(settings.hooks);
@@ -538,5 +566,5 @@ if (require.main === module) {
 
 module.exports = {
   combinarPermisos, hacerPortable, deshacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
-  guardarPermisos, mcpPortable, ignorarCaches, planEcc, copiarEcc, copiarConRegistro, archivosDe, leerJson, escribirJson, unicos, sha256, RAIZ_WILDEV, verificadores, aplicarHookify, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+  guardarPermisos, sinPowershell, CMD_SKILLS, mcpPortable, ignorarCaches, planEcc, copiarEcc, copiarConRegistro, archivosDe, leerJson, escribirJson, unicos, sha256, RAIZ_WILDEV, verificadores, aplicarHookify, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
 };

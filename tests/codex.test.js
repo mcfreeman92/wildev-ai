@@ -4,7 +4,8 @@ const assert = require('node:assert');
 const path = require('path');
 const c = require('../scripts/integrar-codex.js');
 
-const DIR = path.join(path.sep, 'p', 'proy', '.codex');
+// resolve y no join: en Windows la ruta real lleva la letra de unidad.
+const DIR = path.resolve(path.sep, 'p', 'proy', '.codex');
 const GENTLE = [
   `model_instructions_file = "${DIR}/engram-instructions.md"`,
   `experimental_compact_prompt_file = "${DIR}/engram-compact-prompt.md"`,

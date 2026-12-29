@@ -179,3 +179,17 @@ test('las reglas de Hookify se copian según el perfil y se retiran si ya no se 
   assert.ok(fs.existsSync(path.join(proyecto, '.claude', 'hookify.mia.local.md')));
   assert.strictEqual(settings.env.ECC_HOOKIFY_ALLOW_TRACKED, '1'); // queda la regla ajena
 });
+
+test('el hook de PowerShell de gentle-ai pasa a bash y los demás no se tocan', () => {
+  const ps = "powershell -NoProfile -Command 'gentle-ai skill-registry refresh --quiet; exit 0'";
+  assert.strictEqual(w.sinPowershell(ps), w.CMD_SKILLS);
+  assert.strictEqual(w.sinPowershell('powershell -NoProfile -Command otra-cosa'), 'powershell -NoProfile -Command otra-cosa');
+  assert.strictEqual(w.sinPowershell(w.CMD_SKILLS), w.CMD_SKILLS);
+});
+
+test("en Windows la ruta de un hook coincide aunque cambien las mayúsculas", { skip: process.platform !== "win32" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wildev-ruta-"));
+  const b64 = Buffer.from(dir.toUpperCase(), "utf8").toString("base64");
+  const comando = `x=Buffer.from('${b64}','base64').toString('utf8')`;
+  assert.strictEqual(w.hacerPortable(comando, dir.toLowerCase()), `x=${w.RUTA_PORTABLE}`);
+});
