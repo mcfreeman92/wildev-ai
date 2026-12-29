@@ -62,7 +62,7 @@ irm https://raw.githubusercontent.com/mcfreeman92/wildev-ai/main/instalar.ps1 | 
 
 O descarga el repositorio como ZIP, descomprímelo y haz doble clic en `instalar.cmd`.
 
-El instalador revisa Git, Node.js, Go y Claude Code, instala lo que falte, te dice qué falló si algo falla, prepara wildev-ai, te pregunta la carpeta y el tipo de proyecto, y termina explicando cómo empezar. Se puede volver a ejecutar. Necesitas una cuenta de Claude de pago (Pro o superior) o tu propia clave de API.
+El instalador revisa Git, Node.js, Go y Claude Code, instala lo que falte, te dice qué falló si algo falla, prepara wildev-ai, te pregunta la carpeta y el tipo de proyecto, y termina explicando cómo empezar. Se puede volver a ejecutar. Te pregunta con qué agente vas a trabajar (Claude Code, Codex u OpenCode) e instala solo ese. Necesitas tu propia cuenta o clave de API para él.
 
 ### Linux y macOS
 
@@ -149,6 +149,10 @@ Cada persona usa los agentes con **su propia cuenta o su propia clave**. wildev-
 
 En la configuración del entorno en la nube, usa como *setup script* el contenido de [`nube/preparar-entorno.sh`](nube/preparar-entorno.sh). Compila `gentle-ai` y `engram` al crear el contenedor y registra Engram; lo demás ya viene en tu repo.
 
+## Sin Claude: elige tu agente
+
+El método de gentle-ai, la memoria Engram y las skills de ECC funcionan con Claude Code, Codex u OpenCode. Siguen siendo solo de Claude Code: los hooks de ECC (incluida la protección de configs de PHP), Engram Git Sync automático, las reglas por lenguaje, los comandos `/cpp-build` y similares en Codex, y el escaneo de AgentShield. gentle-ai admite más agentes; wildev-ai todavía no los integra.
+
 ## El comando wildev
 
 El instalador deja `wildev` en `~/.local/bin`; sirve en PowerShell, Git Bash, Linux y macOS.
@@ -158,6 +162,7 @@ El instalador deja `wildev` en `~/.local/bin`; sirve en PowerShell, Git Bash, Li
 | `wildev iniciar <carpeta>` | Crea un proyecto y le instala wildev-ai |
 | `wildev instalar` | Instala o actualiza wildev-ai en el proyecto actual |
 | `wildev perfiles` | Lista los perfiles |
+| `wildev agentes [lista]` | Muestra o cambia tu agente |
 | `wildev diagnostico` | Revisa la instalación |
 | `wildev sesion` | Dice si cada agente tiene tu sesión |
 | `wildev escanear` | Escaneo de seguridad |
@@ -189,7 +194,7 @@ scripts/probar-ejemplo.sh laravel laravel claude-code,codex,opencode  # instalac
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
 - **Fase 4 (0.6 y 0.7):** Codex y OpenCode en el mismo proyecto, y revisión de que cada persona entre con su propia cuenta.
-- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos. En 0.8.1, Flutter en el perfil `movil`. En 0.9.0, el comando `wildev`, y cada release publicado trae sus comandos de instalación, probados antes de publicarse.
+- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos. En 0.8.1, Flutter en el perfil `movil`. En 0.10.0, eliges tu agente y solo se instala ese. En 0.9.0, el comando `wildev`, y cada release publicado trae sus comandos de instalación, probados antes de publicarse.
 
 ## Autoría
 

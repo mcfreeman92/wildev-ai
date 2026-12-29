@@ -15,6 +15,14 @@ test('junta los perfiles que PowerShell separa', () => {
     { opciones: { perfiles: 'cpp,qt', agentes: 'codex' }, sueltos: ['demo'] });
 });
 
+test('recuerda el agente elegido y rechaza los que no hay', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-ag-'));
+  assert.strictEqual(w.agentes([], home), 'claude-code');
+  assert.strictEqual(w.agentes(['codex', 'opencode'], home), 'codex,opencode');
+  assert.strictEqual(w.agentes([], home), 'codex,opencode');
+  assert.throws(() => w.agentes(['gemini-cli'], home));
+});
+
 test('lista perfiles y no pisa un wildev ajeno', () => {
   assert.ok(w.perfiles().includes('csharp'));
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'wildev-bin-'));

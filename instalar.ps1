@@ -5,11 +5,12 @@
 param(
   [string]$Proyecto = "",
   [string]$Perfiles = "",
+  [string]$Agentes = "",
   [switch]$SinPreguntas
 )
 
 function Instalar-Wildev {
-  param([string]$Proyecto, [string]$Perfiles, [switch]$SinPreguntas, [string]$Carpeta)
+  param([string]$Proyecto, [string]$Perfiles, [string]$Agentes, [switch]$SinPreguntas, [string]$Carpeta)
   $ErrorActionPreference = "Continue"
   try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
@@ -44,10 +45,24 @@ function Instalar-Wildev {
 
   Write-Host "wildev-ai - instalacion para Windows"
   if (-not $SinPreguntas) {
-    Write-Host "Se instalara lo que falte: Git, Node.js, Go y Claude Code (con winget y el instalador oficial)."
+    Write-Host "Se instalara lo que falte: Git, Node.js, Go y el agente de IA que elijas."
     Write-Host "Al instalar con winget se aceptan las licencias de esos paquetes."
     if ((Read-Host "Continuar? (s/n)") -notmatch "^[sS]") { Write-Host "No se instalo nada."; return 1 }
   }
+
+  $posibles = @("claude-code", "codex", "opencode")
+  if (-not $Agentes -and -not $SinPreguntas) {
+    Write-Host "  1. Claude Code (cuenta de Claude)"
+    Write-Host "  2. Codex (cuenta de ChatGPT)"
+    Write-Host "  3. OpenCode (el proveedor que uses)"
+    $Agentes = @((Read-Host "Con que agente vas a trabajar? (numero, o varios separados por coma; Enter = 1)") -split "," |
+      ForEach-Object { $n = 0; if ([int]::TryParse($_.Trim(), [ref]$n) -and $n -ge 1 -and $n -le 3) { $posibles[$n - 1] } }) -join ","
+  }
+  $elegidosAg = @($Agentes -split "[ ,]+" | Where-Object { $_ })
+  if (-not $elegidosAg.Count) { $elegidosAg = @("claude-code") }
+  $desconocidos = @($elegidosAg | Where-Object { $posibles -notcontains $_ })
+  if ($desconocidos.Count) { Mal "agente no soportado: $($desconocidos -join ', ') (usa claude-code, codex u opencode)"; return 1 }
+  $Agentes = $elegidosAg -join ","
 
   Titulo "1/4 Revisando lo necesario"
   Refrescar-Path
@@ -68,14 +83,32 @@ function Instalar-Wildev {
     else { Mal $r.nombre; $fallos += "$($r.nombre): instalalo desde $($r.web)" }
   }
 
-  if (-not (Existe "claude")) {
-    Write-Host "  Instalando Claude Code (no muestra avance mientras descarga)..."
-    # En otro proceso: si el instalador oficial falla y sale, no se lleva a este.
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex" | Out-Host
-    Refrescar-Path
+  if ($elegidosAg -contains "claude-code") {
+    if (-not (Existe "claude")) {
+      Write-Host "  Instalando Claude Code (no muestra avance mientras descarga)..."
+      # En otro proceso: si el instalador oficial falla y sale, no se lleva a este.
+      powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex" | Out-Host
+      Refrescar-Path
+    }
+    if (Existe "claude") { Bien "Claude Code" }
+    else { Mal "Claude Code"; $fallos += "Claude Code: sigue https://code.claude.com/docs/en/setup" }
   }
-  if (Existe "claude") { Bien "Claude Code" }
-  else { Mal "Claude Code"; $fallos += "Claude Code: sigue https://code.claude.com/docs/en/setup" }
+  # Codex y OpenCode se instalan con npm, su via oficial.
+  $porNpm = @(
+    @{ id = "codex"; nombre = "Codex"; cmd = "codex"; paquete = "@openai/codex"; web = "https://github.com/openai/codex" },
+    @{ id = "opencode"; nombre = "OpenCode"; cmd = "opencode"; paquete = "opencode-ai"; web = "https://opencode.ai/docs" }
+  )
+  foreach ($a in $porNpm) {
+    if ($elegidosAg -notcontains $a.id) { continue }
+    Agregar-Path (Join-Path $env:APPDATA "npm")
+    if (-not (Existe $a.cmd) -and (Existe "npm")) {
+      Write-Host "  Instalando $($a.nombre)..."
+      cmd /c "npm install -g $($a.paquete)" | Out-Host
+      Refrescar-Path
+    }
+    if (Existe $a.cmd) { Bien $a.nombre }
+    else { Mal $a.nombre; $fallos += "$($a.nombre): sigue $($a.web)" }
+  }
 
   # Git Bash: se busca junto a git, porque "bash" a secas puede ser el de WSL.
   $bash = $null
@@ -138,7 +171,10 @@ function Instalar-Wildev {
   # Por cmd: PowerShell 5.1 trata como error lo que git escribe en stderr.
   cmd /c "git -C `"$Proyecto`" rev-parse --show-toplevel >nul 2>&1"
   if ($LASTEXITCODE -ne 0) { git -C $Proyecto init -q }
-  & $bash $instalar --proyecto ($Proyecto -replace "\\", "/") --perfiles $Perfiles | Out-Host
+  # Se recuerda la eleccion para los proximos "wildev iniciar".
+  $listaAg = @($Agentes -split ",")
+  & node (Join-Path $Carpeta "bin\wildev.js") agentes @listaAg | Out-Null
+  & $bash $instalar --proyecto ($Proyecto -replace "\\", "/") --perfiles $Perfiles --agentes $Agentes | Out-Host
   if ($LASTEXITCODE -ne 0) { Mal "la instalacion en el proyecto fallo (mira el mensaje de arriba)"; return 1 }
 
   Titulo "4/4 Listo: como empezar"
@@ -147,14 +183,20 @@ function Instalar-Wildev {
   }
   Write-Host "  1. Cierra esta ventana y abre una terminal nueva."
   Write-Host "  2. Escribe:  cd `"$Proyecto`""
-  Write-Host "  3. Escribe:  claude"
-  Write-Host "  4. La primera vez, entra con TU cuenta de Claude (plan de pago) en el navegador que se abre."
+  $como = @{
+    "claude-code" = "claude   (la primera vez, entra con TU cuenta de Claude de pago)"
+    "codex" = "codex    (la primera vez, entra con TU cuenta de ChatGPT, o 'codex login')"
+    "opencode" = "opencode (antes, una vez: 'opencode auth login' con TU proveedor)"
+  }
+  Write-Host "  3. Abre tu agente:"
+  foreach ($ag in $elegidosAg) { Write-Host "       $($como[$ag])" }
+  Write-Host "  4. Si usas Codex, marca el proyecto como de confianza cuando lo pregunte."
   Write-Host "  5. Pide lo que quieras, por ejemplo: 'ayudame a crear mi primer programa'."
   Write-Host "  Comandos de wildev (nuevos proyectos, diagnostico...): wildev ayuda"
   return 0
 }
 
 # El ultimo valor es el codigo de salida, por si algo de dentro escribe de mas.
-$resultado = @(Instalar-Wildev -Proyecto $Proyecto -Perfiles $Perfiles -SinPreguntas:$SinPreguntas -Carpeta $PSScriptRoot)[-1]
+$resultado = @(Instalar-Wildev -Proyecto $Proyecto -Perfiles $Perfiles -Agentes $Agentes -SinPreguntas:$SinPreguntas -Carpeta $PSScriptRoot)[-1]
 # Con "irm | iex" no se usa exit: cerraria la ventana de quien instala.
 if ($PSCommandPath) { exit $resultado }

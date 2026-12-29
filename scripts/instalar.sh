@@ -17,7 +17,9 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROYECTO="$PWD"
 PERFILES="nucleo"
-AGENTES_IA="claude-code"
+# El agente preferido se guarda con "wildev agentes"; sin nada elegido, Claude Code.
+AGENTES_IA="$(cat "$HOME/.config/wildev/agentes" 2>/dev/null || true)"
+AGENTES_IA="${AGENTES_IA:-claude-code}"
 SOLO_PLAN=0
 SOLO_BINARIOS=0
 CACHE="${WILDEV_CACHE:-$HOME/.cache/wildev-ai}"
@@ -183,6 +185,12 @@ if usa opencode; then
     --ecc "$CACHE/ecc" --gentle "$COPIA_OC/.config/opencode"
 fi
 
+# Perfiles elegidos, para que "wildev instalar" no los cambie al reinstalar.
+for d in $(usa codex && echo .codex) $(usa opencode && echo .opencode); do
+  node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ perfiles: process.argv[2].split(",") }) + "\n")' \
+    "$PROYECTO/$d/wildev/perfiles.json" "$PERFILES"
+done
+
 paso "6/6 Verificación"
 if usa claude-code; then node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"; fi
 if usa codex; then node "$RAIZ/scripts/integrar-codex.js" verificar --proyecto "$PROYECTO"; fi
@@ -192,7 +200,9 @@ echo "Inicio de sesión (cada persona con su propia cuenta o clave; wildev-ai no
 bash "$RAIZ/scripts/sesion.sh" --proyecto "$PROYECTO" --agentes "$AGENTES_IA" || true
 echo
 echo "Escaneo de seguridad de la configuración (AgentShield):"
-if [ "${WILDEV_SIN_ESCANEO:-0}" = 1 ]; then
+if ! usa claude-code; then
+  echo "(solo revisa la configuración de Claude Code; no aplica a los agentes elegidos)"
+elif [ "${WILDEV_SIN_ESCANEO:-0}" = 1 ]; then
   echo "(omitido por WILDEV_SIN_ESCANEO=1)"
 else
   # Si ya había una base, primero muestra lo nuevo desde la instalación anterior.
@@ -214,6 +224,6 @@ fi
 
 cat <<FIN
 
-Listo. Revisa los cambios con "git status" y súbelos cuando quieras:
-la carpeta .claude/ y, más adelante, .engram/ hacen que todo funcione igual en la nube.
+Listo. Revisa los cambios con "git status" y súbelos cuando quieras: la configuración de
+tus agentes y, más adelante, .engram/ viajan con el repositorio.
 FIN

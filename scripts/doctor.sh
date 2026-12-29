@@ -27,7 +27,9 @@ echo; echo "== engram doctor"
 (cd "$PROYECTO" && engram doctor 2>&1 | tail -5) || estado=1
 
 echo; echo "== ECC doctor"
-if [ -f "$CACHE/ecc/scripts/ecc.js" ]; then
+if [ ! -d "$PROYECTO/.claude/wildev" ]; then
+  echo "(solo aplica a Claude Code)"
+elif [ -f "$CACHE/ecc/scripts/ecc.js" ]; then
   (cd "$PROYECTO" && node "$CACHE/ecc/scripts/ecc.js" doctor --target claude-project 2>&1 | sed -n '1,8p')
   echo "(Es normal que ECC marque .claude/settings.json como modificado: la integración lo ajusta.)"
 else
@@ -35,5 +37,5 @@ else
 fi
 
 echo; echo "== Seguridad (AgentShield)"
-bash "$RAIZ/scripts/escanear.sh" --proyecto "$PROYECTO" || estado=1
+if [ -d "$PROYECTO/.claude/wildev" ]; then bash "$RAIZ/scripts/escanear.sh" --proyecto "$PROYECTO" || estado=1; else echo "(solo aplica a Claude Code)"; fi
 exit $estado

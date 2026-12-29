@@ -14,6 +14,7 @@ const COMANDOS = [
   ['iniciar', '<carpeta>', 'Crea un proyecto nuevo (o usa esa carpeta) e instala wildev-ai en él'],
   ['instalar', '', 'Instala o actualiza wildev-ai en el proyecto de la carpeta actual'],
   ['perfiles', '', 'Lista los perfiles disponibles'],
+  ['agentes', '[lista]', 'Muestra o cambia tu agente: claude-code, codex, opencode'],
   ['diagnostico', '', 'Revisa la instalación del proyecto actual'],
   ['sesion', '', 'Dice si cada agente tiene tu sesión iniciada'],
   ['escanear', '', 'Escaneo de seguridad de la configuración'],
@@ -53,6 +54,21 @@ function perfiles() {
     .map((f) => `  ${f.slice(0, -5).padEnd(10)} ${JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).descripcion}`).join('\n');
 }
 
+const AGENTES = ['claude-code', 'codex', 'opencode'];
+const preferencia = (home = os.homedir()) => path.join(home, '.config', 'wildev', 'agentes');
+
+// Sin argumentos muestra el agente preferido; con ellos lo guarda.
+function agentes(pedidos, home) {
+  const ruta = preferencia(home);
+  const lista = pedidos.join(',').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!lista.length) return fs.existsSync(ruta) ? fs.readFileSync(ruta, 'utf8').trim() : 'claude-code';
+  const malo = lista.find((a) => !AGENTES.includes(a));
+  if (malo) throw new Error(`agente no soportado: ${malo} (usa ${AGENTES.join(', ')})`);
+  fs.mkdirSync(path.dirname(ruta), { recursive: true });
+  fs.writeFileSync(ruta, `${lista.join(',')}\n`);
+  return lista.join(',');
+}
+
 // Lo que el proyecto ya tiene instalado, para no cambiarlo al reinstalar.
 function instalado(proyecto) {
   const res = {};
@@ -60,9 +76,13 @@ function instalado(proyecto) {
     const lock = JSON.parse(fs.readFileSync(path.join(proyecto, '.claude', 'wildev', 'instalacion.json'), 'utf8'));
     if (lock.perfiles && lock.perfiles.length) res.perfiles = lock.perfiles.join(',');
   } catch (_) { /* sin instalación previa de Claude Code */ }
-  const agentes = [['claude-code', '.claude'], ['codex', '.codex'], ['opencode', '.opencode']]
+  for (const d of ['.codex', '.opencode']) {
+    if (res.perfiles) break;
+    try { res.perfiles = JSON.parse(fs.readFileSync(path.join(proyecto, d, 'wildev', 'perfiles.json'), 'utf8')).perfiles.join(','); } catch (_) { /* no está */ }
+  }
+  const presentes = [['claude-code', '.claude'], ['codex', '.codex'], ['opencode', '.opencode']]
     .filter(([, d]) => fs.existsSync(path.join(proyecto, d, 'wildev'))).map(([a]) => a);
-  if (agentes.length) res.agentes = agentes.join(',');
+  if (presentes.length) res.agentes = presentes.join(',');
   return res;
 }
 
@@ -137,6 +157,7 @@ function principal(argv) {
   if (comando === 'atajos') { crearAtajos(path.resolve(resto[0] || path.join(os.homedir(), '.local', 'bin'))); return 0; }
   const { opciones, sueltos } = leerArgumentos(resto);
   const proyecto = path.resolve(opciones.proyecto || process.cwd());
+  if (comando === 'agentes') { process.stdout.write(`${agentes(sueltos)}\n`); return 0; }
   if (comando === 'perfiles') { process.stdout.write(`${perfiles()}\n`); return 0; }
   if (comando === 'instalar') return instalar(proyecto, opciones);
   if (comando === 'iniciar') {
@@ -162,4 +183,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { COMANDOS, ayuda, leerArgumentos, perfiles, instalado, crearAtajos };
+module.exports = { agentes, COMANDOS, ayuda, leerArgumentos, perfiles, instalado, crearAtajos };

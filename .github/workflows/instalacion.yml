@@ -8,6 +8,13 @@ on:
 
 jobs:
   windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { agente: claude-code, respuesta: '1', config: '.claude\agents\cpp-reviewer.md' }
+          - { agente: codex, respuesta: '2', config: '.codex\config.toml' }
+          - { agente: opencode, respuesta: '3', config: '.opencode\opencode.json' }
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -25,20 +32,39 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           # Codificado: con -Command, PowerShell 5.1 pierde las comillas y se probaria otra cosa.
           $codificado = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($comando))
-          @("s", "", "2") | powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $codificado
+          @("s", "${{ matrix.respuesta }}", "", "2") | powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $codificado
           $instalado = git -C "$env:USERPROFILE\wildev-ai" rev-parse HEAD
           if ($instalado -ne $env:GITHUB_SHA) { Write-Host "se instalo $instalado y no $env:GITHUB_SHA"; exit 1 }
           $proyecto = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "mi-primer-proyecto"
-          if (-not (Test-Path "$proyecto\.claude\agents\cpp-reviewer.md")) { Write-Host "el proyecto quedo sin instalar"; exit 1 }
+          if (-not (Test-Path "$proyecto\${{ matrix.config }}")) { Write-Host "el proyecto quedo sin instalar"; exit 1 }
+          if ("${{ matrix.agente }}" -ne "claude-code") {
+            if (Test-Path "$env:USERPROFILE\.local\bin\claude.exe") { Write-Host "se instalo Claude Code sin pedirlo"; exit 1 }
+            if (Test-Path "$proyecto\.claude\agents") { Write-Host "quedo configuracion de Claude sin pedirlo"; exit 1 }
+          }
           # El comando wildev, en una terminal nueva de PowerShell.
           $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
           wildev ayuda; if ($LASTEXITCODE -ne 0) { exit 1 }
           wildev perfiles; if ($LASTEXITCODE -ne 0) { exit 1 }
           $otro = Join-Path $env:RUNNER_TEMP "otro proyecto"
           wildev iniciar $otro --perfiles cpp,csharp
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$otro\.claude\agents\csharp-reviewer.md")) { Write-Host "wildev iniciar fallo"; exit 1 }
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$otro\${{ matrix.config }}".Replace("cpp-reviewer", "csharp-reviewer"))) { Write-Host "wildev iniciar fallo"; exit 1 }
           Set-Location $otro
-          wildev escanear; if ($LASTEXITCODE -ne 0) { Write-Host "wildev escanear fallo"; exit 1 }
+          if ("${{ matrix.agente }}" -eq "claude-code") {
+            wildev escanear; if ($LASTEXITCODE -ne 0) { Write-Host "wildev escanear fallo"; exit 1 }
+          }
+          $env:Path = "$env:APPDATA\npm;$env:Path"
+          if ("${{ matrix.agente }}" -eq "codex") {
+            # Lo que Codex leeria de verdad, sin sesion: el contrato de wildev-ai.
+            $ruta = (Resolve-Path $otro).Path
+            New-Item -ItemType Directory -Force "$env:USERPROFILE\.codex" | Out-Null
+            Add-Content "$env:USERPROFILE\.codex\config.toml" "`n[projects.'$ruta']`ntrust_level = `"trusted`""
+            $leido = (cmd /c "codex debug prompt-input hola 2>nul" | Out-String)
+            if ($leido -notmatch "wildev-ai: contrato") { Write-Host "Codex no lee el contrato"; exit 1 }
+          }
+          if ("${{ matrix.agente }}" -eq "opencode") {
+            cmd /c "opencode debug config > `"$env:RUNNER_TEMP\oc.json`" 2>nul"
+            if (-not (Select-String -Path "$env:RUNNER_TEMP\oc.json" -Pattern "wildev-contrato" -Quiet)) { Write-Host "OpenCode no carga el contrato"; exit 1 }
+          }
           exit 0
 
   unix:
