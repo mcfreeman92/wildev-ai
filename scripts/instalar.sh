@@ -116,11 +116,23 @@ paso "2/6 ECC"
 traer ecc
 (cd "$CACHE/ecc" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null)
 
+# gentle-ai cambia el modo de permisos personal; se devuelve aunque la instalación falle.
+MODO_PREVIO="$CACHE/modo-permisos-previo.json"
+restaurar_modo() {
+  [ -f "$MODO_PREVIO" ] || return 0
+  node "$RAIZ/scripts/integrar.js" restaurar-modo --archivo "$MODO_PREVIO" || echo "Aviso: revisa \"defaultMode\" en ~/.claude/settings.json"
+}
+if usa claude-code; then
+  node "$RAIZ/scripts/integrar.js" guardar-modo --archivo "$MODO_PREVIO"
+  trap restaurar_modo EXIT
+fi
+
 paso "3/6 gentle-ai en el proyecto (método ODD, RDD, permisos, Engram)"
 if usa claude-code; then
   (cd "$PROYECTO" && GENTLE_AI_ENGRAM_BIN="$(ruta_engram)" \
     gentle-ai install --agent claude-code --scope workspace \
     --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
+  restaurar_modo
   node "$RAIZ/scripts/integrar.js" guardar-permisos --proyecto "$PROYECTO"
 fi
 if usa codex; then
@@ -133,7 +145,7 @@ if usa opencode; then
   # dentro de la caché, sin tocar tu ~/.config/opencode, y el paso 5 lo lleva a .opencode/.
   COPIA_OC="$CACHE/opencode-gentle"
   mkdir -p "$COPIA_OC"
-  (cd "$COPIA_OC" && HOME="$COPIA_OC" XDG_CONFIG_HOME="$COPIA_OC/.config" GENTLE_AI_HOME="$COPIA_OC/.gentle-ai" \
+  (cd "$COPIA_OC" && if command -v cygpath >/dev/null 2>&1; then export USERPROFILE="$(cygpath -w "$COPIA_OC")"; fi && HOME="$COPIA_OC" XDG_CONFIG_HOME="$COPIA_OC/.config" GENTLE_AI_HOME="$COPIA_OC/.gentle-ai" \
     GENTLE_AI_ENGRAM_BIN="$(ruta_engram)" \
     gentle-ai install --agent opencode --scope global \
     --component "$COMPONENTES" --persona "$PERSONA" </dev/null)

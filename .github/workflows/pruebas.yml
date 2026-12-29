@@ -1,7 +1,7 @@
 name: pruebas
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
   pull_request:
 jobs:
   pruebas:
@@ -13,3 +13,20 @@ jobs:
           node-version: 20
       - run: npm test
       - run: bash -n scripts/instalar.sh scripts/escanear.sh scripts/sesion.sh scripts/doctor.sh scripts/actualizar-upstream.sh scripts/probar-ejemplo.sh nube/preparar-entorno.sh
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalador de Windows de principio a fin
+        shell: powershell
+        run: |
+          $ajustes = "$env:USERPROFILE\.claude\settings.json"
+          New-Item -ItemType Directory -Force (Split-Path $ajustes) | Out-Null
+          Set-Content -Encoding ASCII $ajustes '{"permissions":{"defaultMode":"plan"}}'
+          .\instalar.ps1 -SinPreguntas -Proyecto "$env:RUNNER_TEMP\primer proyecto" -Perfiles cpp,csharp,qt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $modo = (Get-Content $ajustes -Raw | ConvertFrom-Json).permissions.defaultMode
+          if ($modo -ne "plan") { Write-Host "el modo de permisos quedo en: $modo"; exit 1 }
+      - run: npm test
+        shell: bash

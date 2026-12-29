@@ -1,0 +1,143 @@
+# wildev-ai: instalador para Windows. Un solo paso, desde PowerShell:
+#   irm https://raw.githubusercontent.com/mcfreeman92/wildev-ai/main/instalar.ps1 | iex
+# o, con el repositorio descargado, doble clic en instalar.cmd.
+# Este archivo va sin acentos a proposito: Windows PowerShell 5.1 los dana.
+param(
+  [string]$Proyecto = "",
+  [string]$Perfiles = "",
+  [switch]$SinPreguntas
+)
+
+function Instalar-Wildev {
+  param([string]$Proyecto, [string]$Perfiles, [switch]$SinPreguntas, [string]$Carpeta)
+  $ErrorActionPreference = "Continue"
+  try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+
+  function Titulo($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
+  function Bien($t) { Write-Host "  [OK] $t" -ForegroundColor Green }
+  function Mal($t) { Write-Host "  [FALLO] $t" -ForegroundColor Red }
+  function Existe($c) { [bool](Get-Command $c -ErrorAction SilentlyContinue) }
+  function Refrescar-Path {
+    $partes = @([Environment]::GetEnvironmentVariable("Path", "Machine"), [Environment]::GetEnvironmentVariable("Path", "User"), $env:Path)
+    $env:Path = (($partes -join ";") -split ";" | Where-Object { $_ } | Select-Object -Unique) -join ";"
+  }
+  function Agregar-Path($dir) {
+    $usuario = [Environment]::GetEnvironmentVariable("Path", "User")
+    if (($usuario -split ";") -notcontains $dir) {
+      [Environment]::SetEnvironmentVariable("Path", ((@($usuario, $dir) | Where-Object { $_ }) -join ";"), "User")
+    }
+    if (($env:Path -split ";") -notcontains $dir) { $env:Path = "$dir;$env:Path" }
+  }
+  function Version-De($comando, $argumento) {
+    if (-not (Existe $comando)) { return $null }
+    $texto = (& $comando $argumento 2>$null | Out-String)
+    if ($texto -match "(\d+)\.(\d+)") { return [version]"$($Matches[1]).$($Matches[2])" }
+    return $null
+  }
+  function Con-Winget($id) {
+    if (-not (Existe "winget")) { return }
+    Write-Host "  Instalando $id (puede tardar y Windows puede pedirte permiso)..."
+    winget install --id $id --exact --source winget --silent --accept-source-agreements --accept-package-agreements | Out-Host
+    if ($LASTEXITCODE -ne 0) { winget upgrade --id $id --exact --source winget --silent --accept-source-agreements --accept-package-agreements | Out-Host }
+    Refrescar-Path
+  }
+
+  Write-Host "wildev-ai - instalacion para Windows"
+  if (-not $SinPreguntas) {
+    Write-Host "Se instalara lo que falte: Git, Node.js, Go y Claude Code (con winget y el instalador oficial)."
+    Write-Host "Al instalar con winget se aceptan las licencias de esos paquetes."
+    if ((Read-Host "Continuar? (s/n)") -notmatch "^[sS]") { Write-Host "No se instalo nada."; return 1 }
+  }
+
+  Titulo "1/4 Revisando lo necesario"
+  Refrescar-Path
+  $binarios = Join-Path $env:USERPROFILE ".local\bin"
+  New-Item -ItemType Directory -Force $binarios | Out-Null
+  Agregar-Path $binarios
+  $fallos = @()
+
+  $requisitos = @(
+    @{ nombre = "Git para Windows"; cmd = "git"; arg = "--version"; min = [version]"2.31"; id = "Git.Git"; web = "https://git-scm.com/downloads/win" },
+    @{ nombre = "Node.js 18 o mas"; cmd = "node"; arg = "--version"; min = [version]"18.0"; id = "OpenJS.NodeJS.LTS"; web = "https://nodejs.org/en/download" },
+    @{ nombre = "Go 1.25 o mas"; cmd = "go"; arg = "version"; min = [version]"1.25"; id = "GoLang.Go"; web = "https://go.dev/dl/" }
+  )
+  foreach ($r in $requisitos) {
+    $v = Version-De $r.cmd $r.arg
+    if (-not $v -or $v -lt $r.min) { Con-Winget $r.id; $v = Version-De $r.cmd $r.arg }
+    if ($v -and $v -ge $r.min) { Bien "$($r.nombre) ($v)" }
+    else { Mal $r.nombre; $fallos += "$($r.nombre): instalalo desde $($r.web)" }
+  }
+
+  if (-not (Existe "claude")) {
+    Write-Host "  Instalando Claude Code (no muestra avance mientras descarga)..."
+    try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression } catch { Write-Host "  $($_.Exception.Message)" }
+    Refrescar-Path
+  }
+  if (Existe "claude") { Bien "Claude Code" }
+  else { Mal "Claude Code"; $fallos += "Claude Code: sigue https://code.claude.com/docs/en/setup" }
+
+  # Git Bash: se busca junto a git, porque "bash" a secas puede ser el de WSL.
+  $bash = $null
+  if (Existe "git") {
+    $raizGit = Split-Path (Split-Path (Get-Command git).Source)
+    foreach ($c in @("$raizGit\bin\bash.exe", "$(Split-Path $raizGit)\bin\bash.exe", "$env:ProgramFiles\Git\bin\bash.exe")) {
+      if (Test-Path $c) { $bash = $c; break }
+    }
+    if (-not $bash) { Mal "Git Bash"; $fallos += "Git Bash: reinstala Git para Windows desde https://git-scm.com/downloads/win" }
+  }
+
+  if ($fallos.Count) {
+    Titulo "No se pudo completar"
+    $fallos | ForEach-Object { Write-Host "  - $_" }
+    Write-Host "Resuelve eso y vuelve a ejecutar este instalador: lo que ya quedo instalado no se repite."
+    return 1
+  }
+
+  Titulo "2/4 Instalando wildev-ai"
+  if (-not $Carpeta -or -not (Test-Path (Join-Path $Carpeta "scripts\instalar.sh"))) {
+    $Carpeta = Join-Path $env:USERPROFILE "wildev-ai"
+    if (Test-Path (Join-Path $Carpeta ".git")) { git -C $Carpeta pull --ff-only | Out-Host }
+    else { git clone https://github.com/mcfreeman92/wildev-ai $Carpeta | Out-Host }
+    if (-not (Test-Path (Join-Path $Carpeta "scripts\instalar.sh"))) { Mal "no pude descargar wildev-ai en $Carpeta"; return 1 }
+  }
+  $instalar = (Join-Path $Carpeta "scripts\instalar.sh") -replace "\\", "/"
+  & $bash $instalar --solo-binarios | Out-Host
+  if ($LASTEXITCODE -ne 0) { Mal "no se pudieron preparar gentle-ai y Engram (mira el mensaje de arriba)"; return 1 }
+  Bien "gentle-ai y Engram"
+
+  Titulo "3/4 Tu primer proyecto"
+  if (-not $Proyecto) {
+    $defecto = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "mi-primer-proyecto"
+    if (-not $SinPreguntas) { $Proyecto = (Read-Host "Carpeta del proyecto (Enter para $defecto)").Trim('" ') }
+    if (-not $Proyecto) { $Proyecto = $defecto }
+  }
+  if (-not $Perfiles) {
+    $lista = @("nucleo", "cpp", "csharp", "qt", "laravel", "angular", "vue", "movil")
+    $nombres = @("General / todavia no se", "C++", "C# / .NET", "Qt (C++)", "Laravel / PHP", "Angular", "Vue", "Apps moviles")
+    if (-not $SinPreguntas) {
+      for ($i = 0; $i -lt $lista.Count; $i++) { Write-Host "  $($i + 1). $($nombres[$i])" }
+      $elegidos = (Read-Host "Que vas a programar? (numero, o varios separados por coma; Enter = 1)") -split "," |
+        ForEach-Object { $n = 0; if ([int]::TryParse($_.Trim(), [ref]$n) -and $n -ge 1 -and $n -le $lista.Count) { $lista[$n - 1] } }
+      $Perfiles = @($elegidos) -join ","
+    }
+    if (-not $Perfiles) { $Perfiles = "nucleo" }
+  }
+  New-Item -ItemType Directory -Force $Proyecto | Out-Null
+  $Proyecto = (Resolve-Path $Proyecto).Path
+  git -C $Proyecto rev-parse --show-toplevel 2>$null | Out-Null
+  if ($LASTEXITCODE -ne 0) { git -C $Proyecto init -q }
+  & $bash $instalar --proyecto ($Proyecto -replace "\\", "/") --perfiles $Perfiles | Out-Host
+  if ($LASTEXITCODE -ne 0) { Mal "la instalacion en el proyecto fallo (mira el mensaje de arriba)"; return 1 }
+
+  Titulo "4/4 Listo: como empezar"
+  Write-Host "  1. Cierra esta ventana y abre una terminal nueva."
+  Write-Host "  2. Escribe:  cd `"$Proyecto`""
+  Write-Host "  3. Escribe:  claude"
+  Write-Host "  4. La primera vez, entra con TU cuenta de Claude (plan de pago) en el navegador que se abre."
+  Write-Host "  5. Pide lo que quieras, por ejemplo: 'ayudame a crear mi primer programa'."
+  return 0
+}
+
+$resultado = Instalar-Wildev -Proyecto $Proyecto -Perfiles $Perfiles -SinPreguntas:$SinPreguntas -Carpeta $PSScriptRoot
+# Con "irm | iex" no se usa exit: cerraria la ventana de quien instala.
+if ($PSCommandPath) { exit $resultado }

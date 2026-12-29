@@ -97,6 +97,43 @@ function combinarPermisos(guardados, actuales) {
   return Object.keys(resultado).length ? resultado : undefined;
 }
 
+// gentle-ai además pone "defaultMode": "bypassPermissions" (aprobar todo sin preguntar)
+// en la configuración personal de quien instala. Se anota el valor de antes y se
+// devuelve al terminar. Si una instalación se cortó, manda lo anotado la primera vez.
+
+function ajustesPersonales(home) { return path.join(home, '.claude', 'settings.json'); }
+
+function guardarModo(archivo, home = require('os').homedir()) {
+  if (fs.existsSync(archivo)) return leerJson(archivo, {});
+  const ruta = ajustesPersonales(home);
+  const settings = leerJson(ruta);
+  // Un settings.json que existe y no se puede leer no se toca después.
+  const legible = !!settings || !fs.existsSync(ruta);
+  const previo = { legible, modo: ((settings || {}).permissions || {}).defaultMode ?? null };
+  escribirJson(archivo, previo);
+  return previo;
+}
+
+function restaurarModo(archivo, home = require('os').homedir()) {
+  const previo = leerJson(archivo);
+  if (!previo) return 'sin-datos';
+  const ruta = ajustesPersonales(home);
+  const settings = leerJson(ruta);
+  let resultado = 'igual';
+  if (previo.legible && settings) {
+    const permisos = settings.permissions || {};
+    if ((permisos.defaultMode ?? null) !== previo.modo) {
+      if (previo.modo === null) delete permisos.defaultMode; else permisos.defaultMode = previo.modo;
+      settings.permissions = permisos;
+      if (!Object.keys(permisos).length) delete settings.permissions;
+      escribirJson(ruta, settings);
+      resultado = 'restaurado';
+    } else if (previo.modo === 'bypassPermissions') resultado = 'ya-estaba';
+  }
+  fs.unlinkSync(archivo);
+  return resultado;
+}
+
 // ---------- choque 2: ECC escribe rutas absolutas en sus hooks ----------
 // El instalador de ECC para proyectos incrusta la ruta absoluta de .claude/ en
 // base64 dentro de cada comando. En otra máquina o en la nube esa ruta no existe.
@@ -514,6 +551,16 @@ function principal(argv) {
     guardarPermisos(proyecto);
     return 0;
   }
+  if (sub === 'guardar-modo') {
+    guardarModo(path.resolve(opcion(args, 'archivo', '')));
+    return 0;
+  }
+  if (sub === 'restaurar-modo') {
+    const res = restaurarModo(path.resolve(opcion(args, 'archivo', '')));
+    if (res === 'restaurado') process.stdout.write('✓ tu modo de permisos de Claude Code quedó como estaba antes de instalar\n');
+    if (res === 'ya-estaba') process.stdout.write('! tu ~/.claude/settings.json ya tenía "defaultMode": "bypassPermissions" (aprueba todo sin preguntar). Si no lo pusiste tú, borra esa línea.\n');
+    return 0;
+  }
   if (sub === 'copiar-ecc') {
     const perfiles = opcion(args, 'perfiles', 'nucleo').split(',').map((x) => x.trim()).filter(Boolean);
     const raizEcc = path.resolve(opcion(args, 'ecc', ''));
@@ -566,5 +613,5 @@ if (require.main === module) {
 
 module.exports = {
   combinarPermisos, hacerPortable, deshacerPortable, insertarContrato, resolverPerfiles, aplicar, verificar,
-  guardarPermisos, sinPowershell, CMD_SKILLS, mcpPortable, ignorarCaches, planEcc, copiarEcc, copiarConRegistro, archivosDe, leerJson, escribirJson, unicos, sha256, RAIZ_WILDEV, verificadores, aplicarHookify, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
+  guardarPermisos, guardarModo, restaurarModo, sinPowershell, CMD_SKILLS, mcpPortable, ignorarCaches, planEcc, copiarEcc, copiarConRegistro, archivosDe, leerJson, escribirJson, unicos, sha256, RAIZ_WILDEV, verificadores, aplicarHookify, MARCA_INICIO, MARCA_FIN, CMD_SYNC_IMPORTAR, CMD_SYNC_EXPORTAR, RUTA_PORTABLE,
 };

@@ -1,0 +1,24 @@
+{
+  "descripcion": "C++ con CMake. Se suma al perfil nucleo.",
+  "hereda": "nucleo",
+  "ecc": {
+    "agentes": [
+      "cpp-reviewer",
+      "cpp-build-resolver"
+    ],
+    "comandos": [
+      "cpp-build",
+      "cpp-review",
+      "cpp-test"
+    ],
+    "skills": [
+      "cpp-coding-standards",
+      "cpp-testing"
+    ],
+    "reglas": {
+      "lenguajes": [
+        "cpp"
+      ]
+    }
+  }
+}

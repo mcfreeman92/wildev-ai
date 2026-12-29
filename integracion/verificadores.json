@@ -14,7 +14,9 @@
     { "archivos": "*.tsx, *.jsx", "agente": "react-reviewer" },
     { "archivos": "*.ts, *.js, *.mjs, *.cjs", "agente": "typescript-reviewer" },
     { "archivos": "*.kt, *.kts", "agente": "kotlin-reviewer" },
-    { "archivos": "*.swift", "agente": "swift-reviewer" }
+    { "archivos": "*.swift", "agente": "swift-reviewer" },
+    { "archivos": "*.cpp, *.cc, *.cxx, *.hpp, *.h", "agente": "cpp-reviewer" },
+    { "archivos": "*.cs", "agente": "csharp-reviewer" }
   ],
   "porDefecto": "code-reviewer"
 }

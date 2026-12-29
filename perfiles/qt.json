@@ -1,0 +1,4 @@
+{
+  "descripcion": "Qt (C++). Usa las piezas de C++ de ECC, que no trae contenido propio de Qt. Se suma al perfil cpp.",
+  "hereda": "cpp"
+}

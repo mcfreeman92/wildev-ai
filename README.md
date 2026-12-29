@@ -52,12 +52,28 @@ Las instrucciones de gentle-ai son ahora más del 75% del total. Su opción de m
 
 ## Instalación
 
+### Windows (un solo paso)
+
+Abre **PowerShell** (menú Inicio, escribe "PowerShell") y pega:
+
+```powershell
+irm https://raw.githubusercontent.com/mcfreeman92/wildev-ai/main/instalar.ps1 | iex
+```
+
+O descarga el repositorio como ZIP, descomprímelo y haz doble clic en `instalar.cmd`.
+
+El instalador revisa Git, Node.js, Go y Claude Code, instala lo que falte, te dice qué falló si algo falla, prepara wildev-ai, te pregunta la carpeta y el tipo de proyecto, y termina explicando cómo empezar. Se puede volver a ejecutar. Necesitas una cuenta de Claude de pago (Pro o superior) o tu propia clave de API.
+
+### Linux y macOS
+
 Requisitos: `git`, `node` 18+, `npm` y `go` 1.25+ (go solo para compilar `gentle-ai` y `engram` si no los tienes ya).
 
 ```bash
 git clone https://github.com/mcfreeman92/wildev-ai ~/wildev-ai
 ~/wildev-ai/scripts/instalar.sh --proyecto /ruta/a/tu/proyecto --perfiles laravel
 ```
+
+El instalador de gentle-ai pone tu Claude Code en modo "aprobar todo" (`bypassPermissions`); wildev-ai devuelve el modo que tenías.
 
 Para usar también Codex u OpenCode en el mismo proyecto, agrega `--agentes claude-code,codex,opencode` (o solo los que uses). Ver [Codex](#codex) y [OpenCode](#opencode). Cada persona inicia sesión con su propia cuenta: ver [Inicio de sesión](#inicio-de-sesión).
 
@@ -76,6 +92,16 @@ Perfiles disponibles (se pueden combinar con comas, por ejemplo `laravel,vue`):
 | `angular` | Angular |
 | `vue` | Vue / Nuxt |
 | `movil` | React Native, Android (Kotlin) e iOS (Swift) |
+| `cpp` | C++ con CMake |
+| `csharp` | C# / .NET |
+| `qt` | Qt: las piezas de C++ (ECC no trae contenido propio de Qt) |
+
+### Visual Studio y Qt Creator
+
+Son editores: el perfil se elige por el lenguaje (`cpp`, `csharp` o `qt`) y Claude Code trabaja sobre la misma carpeta.
+
+- **Visual Studio:** abre la terminal integrada (Ver > Terminal) en la carpeta del proyecto y escribe `claude`. No conocemos una extensión oficial de Anthropic para Visual Studio; las del Marketplace son de terceros. Visual Studio Code, que es otro programa, sí tiene extensión oficial.
+- **Qt Creator:** la terminal funciona igual. Las versiones recientes traen además un [cliente ACP](https://doc.qt.io/qtcreator/creator-how-to-use-acp-client.html) que conecta un agente Claude (Preferences > AI > ACP Servers; necesita Node.js y Claude Code). No hemos probado wildev-ai dentro de ese panel.
 
 Después de instalar, revisa los cambios con `git status` y súbelos cuando quieras.
 
@@ -142,6 +168,7 @@ scripts/probar-ejemplo.sh laravel laravel claude-code,codex,opencode  # instalac
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
 - **Fase 4 (0.6 y 0.7):** Codex y OpenCode en el mismo proyecto, y revisión de que cada persona entre con su propia cuenta.
+- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos.
 
 ## Autoría
 

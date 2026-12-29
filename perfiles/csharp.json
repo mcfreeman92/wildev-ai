@@ -1,0 +1,18 @@
+{
+  "descripcion": "C# / .NET. Se suma al perfil nucleo.",
+  "hereda": "nucleo",
+  "ecc": {
+    "agentes": [
+      "csharp-reviewer"
+    ],
+    "skills": [
+      "dotnet-patterns",
+      "csharp-testing"
+    ],
+    "reglas": {
+      "lenguajes": [
+        "csharp"
+      ]
+    }
+  }
+}
