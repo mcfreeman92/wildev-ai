@@ -4,7 +4,7 @@ name: instalacion
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['versiones/**', 'instalar.ps1', 'instalar.cmd', 'scripts/**', '.github/workflows/instalacion.yml']
+    paths: ['versiones/**', 'bin/**', 'instalar.ps1', 'instalar.cmd', 'scripts/**', '.github/workflows/instalacion.yml']
 
 jobs:
   windows:
@@ -26,6 +26,15 @@ jobs:
           @("s", "", "2") | powershell -NoProfile -ExecutionPolicy Bypass -Command $comando
           $proyecto = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "mi-primer-proyecto"
           if (-not (Test-Path "$proyecto\.claude\agents\cpp-reviewer.md")) { Write-Host "el proyecto quedo sin instalar"; exit 1 }
+          # El comando wildev, en una terminal nueva de PowerShell.
+          $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
+          wildev ayuda; if ($LASTEXITCODE -ne 0) { exit 1 }
+          wildev perfiles; if ($LASTEXITCODE -ne 0) { exit 1 }
+          $otro = Join-Path $env:RUNNER_TEMP "otro proyecto"
+          wildev iniciar $otro --perfiles cpp,csharp
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$otro\.claude\agents\csharp-reviewer.md")) { Write-Host "wildev iniciar fallo"; exit 1 }
+          Set-Location $otro
+          wildev escanear; if ($LASTEXITCODE -ne 0) { Write-Host "wildev escanear fallo"; exit 1 }
           exit 0
 
   unix:
@@ -53,6 +62,12 @@ jobs:
           cat "$RUNNER_TEMP/instalar.sh"
           bash -e "$RUNNER_TEMP/instalar.sh"
           test -f "$HOME/mi-proyecto/.claude/wildev/instalacion.json"
+          export PATH="$HOME/.local/bin:$PATH"
+          wildev ayuda
+          wildev perfiles
+          wildev iniciar "$RUNNER_TEMP/otro proyecto" --perfiles cpp,csharp
+          test -f "$RUNNER_TEMP/otro proyecto/.claude/agents/csharp-reviewer.md"
+          (cd "$RUNNER_TEMP/otro proyecto" && wildev escanear)
 
   publicar:
     needs: [windows, unix]

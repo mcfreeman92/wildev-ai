@@ -149,6 +149,23 @@ Cada persona usa los agentes con **su propia cuenta o su propia clave**. wildev-
 
 En la configuración del entorno en la nube, usa como *setup script* el contenido de [`nube/preparar-entorno.sh`](nube/preparar-entorno.sh). Compila `gentle-ai` y `engram` al crear el contenedor y registra Engram; lo demás ya viene en tu repo.
 
+## El comando wildev
+
+El instalador deja `wildev` en `~/.local/bin`; sirve en PowerShell, Git Bash, Linux y macOS.
+
+| Comando | Qué hace |
+| --- | --- |
+| `wildev iniciar <carpeta>` | Crea un proyecto y le instala wildev-ai |
+| `wildev instalar` | Instala o actualiza wildev-ai en el proyecto actual |
+| `wildev perfiles` | Lista los perfiles |
+| `wildev diagnostico` | Revisa la instalación |
+| `wildev sesion` | Dice si cada agente tiene tu sesión |
+| `wildev escanear` | Escaneo de seguridad |
+| `wildev actualizar` | Descarga la última versión |
+| `wildev ayuda` | Muestra la lista |
+
+Funciona igual con Claude Code, Codex u OpenCode: agrega `--agentes codex` (o `opencode`) y los perfiles con `--perfiles cpp,csharp`.
+
 ## Uso diario
 
 Abre tu proyecto en Claude Code y pide lo que necesites. El protocolo ODD de gentle-ai decide si la tarea es pequeña (se hace directo) o grande (crea `odd/tasks/<feature>.md` para poder retomarla), cuándo vale la pena un subagente y qué tan profunda debe ser la revisión. Los agentes y comandos de ECC (`/ecc:plan`, `/build-fix`, `/code-review`, revisores por lenguaje) quedan disponibles como herramientas dentro de ese flujo. Engram recuerda las decisiones entre sesiones.
@@ -172,7 +189,7 @@ scripts/probar-ejemplo.sh laravel laravel claude-code,codex,opencode  # instalac
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
 - **Fase 4 (0.6 y 0.7):** Codex y OpenCode en el mismo proyecto, y revisión de que cada persona entre con su propia cuenta.
-- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos. En 0.8.1, Flutter en el perfil `movil`. En 0.8.2, cada release publicado trae sus comandos de instalación, probados antes de publicarse.
+- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos. En 0.8.1, Flutter en el perfil `movil`. En 0.9.0, el comando `wildev`, y cada release publicado trae sus comandos de instalación, probados antes de publicarse.
 
 ## Autoría
 

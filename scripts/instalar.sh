@@ -110,7 +110,8 @@ ruta_engram() { local r; r="$(command -v engram)"; if [ -f "$r.exe" ]; then r="$
 paso "1/6 Binarios de gentle-ai y Engram"
 compilar gentle-ai ./cmd/gentle-ai gentle-ai
 compilar engram ./cmd/engram engram
-[ "$SOLO_BINARIOS" = 1 ] && { echo "binarios listos en $BIN"; exit 0; }
+node "$RAIZ/bin/wildev.js" atajos "$BIN"
+[ "$SOLO_BINARIOS" = 1 ] && { echo "binarios y comando wildev listos en $BIN"; exit 0; }
 
 paso "2/6 ECC"
 traer ecc

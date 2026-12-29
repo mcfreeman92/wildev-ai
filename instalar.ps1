@@ -150,6 +150,7 @@ function Instalar-Wildev {
   Write-Host "  3. Escribe:  claude"
   Write-Host "  4. La primera vez, entra con TU cuenta de Claude (plan de pago) en el navegador que se abre."
   Write-Host "  5. Pide lo que quieras, por ejemplo: 'ayudame a crear mi primer programa'."
+  Write-Host "  Comandos de wildev (nuevos proyectos, diagnostico...): wildev ayuda"
   return 0
 }
 
