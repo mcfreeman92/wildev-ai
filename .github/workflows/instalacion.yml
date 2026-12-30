@@ -15,6 +15,7 @@ jobs:
           - { agente: claude-code, respuesta: '1', config: '.claude\agents\cpp-reviewer.md' }
           - { agente: codex, respuesta: '2', config: '.codex\config.toml' }
           - { agente: opencode, respuesta: '3', config: '.opencode\opencode.json' }
+          - { agente: antigravity, respuesta: '4', config: '.agents\rules\wildev-contrato.md' }
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

@@ -3,7 +3,7 @@
 # usa, con su propia cuenta o su propia clave de API. wildev-ai nunca pide, guarda,
 # copia ni comparte credenciales: solo pregunta a cada herramienta su estado, y no
 # muestra correos, claves ni tokens.
-#   scripts/sesion.sh [--proyecto DIR] [--agentes claude-code,codex,opencode]
+#   scripts/sesion.sh [--proyecto DIR] [--agentes claude-code,codex,opencode,antigravity]
 set -uo pipefail
 PROYECTO="$PWD"; AGENTES_IA=""
 while [ $# -gt 0 ]; do
@@ -17,6 +17,7 @@ if [ -z "$AGENTES_IA" ]; then
   [ -d "$PROYECTO/.claude/wildev" ] && AGENTES_IA="claude-code"
   [ -d "$PROYECTO/.codex/wildev" ] && AGENTES_IA="${AGENTES_IA:+$AGENTES_IA,}codex"
   [ -d "$PROYECTO/.opencode/wildev" ] && AGENTES_IA="${AGENTES_IA:+$AGENTES_IA,}opencode"
+  [ -d "$PROYECTO/.agents/wildev" ] && AGENTES_IA="${AGENTES_IA:+$AGENTES_IA,}antigravity"
 fi
 faltan=0
 
@@ -37,8 +38,11 @@ for a in ${AGENTES_IA//,/ }; do
     opencode)
       if ! command -v opencode >/dev/null 2>&1; then echo "! OpenCode no está instalado aquí"; faltan=1; continue; fi
       creds="$(opencode auth list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -Eo '[0-9]+ credentials?' | head -1 | grep -Eo '^[0-9]+')"
-      if [ "${creds:-0}" -gt 0 ] || [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${OPENAI_API_KEY:-}" ]; then echo "✓ OpenCode: hay un proveedor configurado"
+      if [ "${creds:-0}" -gt 0 ] || [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${OPENAI_API_KEY:-}" ] || [ -n "${DEEPSEEK_API_KEY:-}" ] || [ -n "${GEMINI_API_KEY:-}" ] || [ -n "${MODEL_API_KEY:-}" ]; then echo "✓ OpenCode: hay un proveedor configurado"
       else echo "! OpenCode: sin proveedor. Corre 'opencode auth login' con tu propia cuenta o clave"; faltan=1; fi ;;
+    antigravity)
+      if ! command -v agy >/dev/null 2>&1; then echo "! Antigravity CLI no está instalado aquí"; faltan=1; continue; fi
+      echo "· Antigravity: no ofrece cómo consultar la sesión. Corre 'agy' y entra con TU cuenta de Google" ;;
     *) echo "! agente desconocido: $a" ;;
   esac
 done

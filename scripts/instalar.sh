@@ -3,7 +3,7 @@
 # dentro de un proyecto, y luego aplica la capa de integración.
 #
 # Uso:
-#   scripts/instalar.sh [--proyecto DIR] [--perfiles nucleo,laravel] [--agentes claude-code,codex,opencode] [--solo-plan]
+#   scripts/instalar.sh [--proyecto DIR] [--perfiles nucleo,laravel] [--agentes claude-code,codex,opencode,antigravity] [--solo-plan]
 #   scripts/instalar.sh --solo-binarios      (solo compila gentle-ai y engram)
 #
 # Requisitos: git, node 18+, npm y go 1.25+ (go solo si gentle-ai o engram no
@@ -41,7 +41,7 @@ PROYECTO="$(cd "$PROYECTO" && pwd)"
 PATH_ORIGINAL="$PATH"
 usa() { case ",$AGENTES_IA," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 for a in ${AGENTES_IA//,/ }; do
-  case "$a" in claude-code|codex|opencode) ;; *) echo "agente no soportado todavía: $a (usa claude-code, codex u opencode)" >&2; exit 2 ;; esac
+  case "$a" in claude-code|codex|opencode|antigravity) ;; *) echo "agente no soportado todavía: $a (usa claude-code, codex, opencode o antigravity)" >&2; exit 2 ;; esac
 done
 paso() { printf '\n==> %s\n' "$*"; }
 falla() { printf 'wildev-ai: %s\n' "$*" >&2; exit 1; }
@@ -153,6 +153,17 @@ if usa opencode; then
     gentle-ai install --agent opencode --scope global \
     --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
 fi
+if usa antigravity; then
+  # gentle-ai solo instala Antigravity en modo global: mismo método, en un HOME aparte,
+  # y el paso 5 lo lleva a .agents/.
+  COPIA_AGY="$CACHE/antigravity-gentle"
+  rm -rf "$COPIA_AGY"
+  mkdir -p "$COPIA_AGY"
+  (cd "$COPIA_AGY" && if command -v cygpath >/dev/null 2>&1; then export USERPROFILE="$(cygpath -w "$COPIA_AGY")"; fi && HOME="$COPIA_AGY" XDG_CONFIG_HOME="$COPIA_AGY/.config" GENTLE_AI_HOME="$COPIA_AGY/.gentle-ai" \
+    GENTLE_AI_ENGRAM_BIN="$(ruta_engram)" \
+    gentle-ai install --agent antigravity --scope global \
+    --component "$COMPONENTES" --persona "$PERSONA" </dev/null)
+fi
 
 paso "4/6 ECC en el proyecto (hooks por su instalador; agentes, comandos, skills y reglas según el perfil)"
 if usa claude-code; then
@@ -171,7 +182,7 @@ if usa claude-code; then
     --modules "$MODULOS" --enable-hooks >/dev/null)
   node "$RAIZ/scripts/integrar.js" copiar-ecc --proyecto "$PROYECTO" --perfiles "$PERFILES" --ecc "$CACHE/ecc"
 fi
-# Para Codex y OpenCode, las piezas de ECC se copian en el paso 5.
+# Para Codex, OpenCode y Antigravity, las piezas de ECC se copian en el paso 5.
 
 paso "5/6 Integración wildev-ai"
 if usa claude-code; then
@@ -184,9 +195,13 @@ if usa opencode; then
   node "$RAIZ/scripts/integrar-opencode.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES" \
     --ecc "$CACHE/ecc" --gentle "$COPIA_OC/.config/opencode"
 fi
+if usa antigravity; then
+  node "$RAIZ/scripts/integrar-antigravity.js" aplicar --proyecto "$PROYECTO" --perfiles "$PERFILES" \
+    --ecc "$CACHE/ecc" --gentle "$COPIA_AGY/.gemini/config"
+fi
 
 # Perfiles elegidos, para que "wildev instalar" no los cambie al reinstalar.
-for d in $(usa codex && echo .codex) $(usa opencode && echo .opencode); do
+for d in $(usa codex && echo .codex) $(usa opencode && echo .opencode) $(usa antigravity && echo .agents); do
   node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ perfiles: process.argv[2].split(",") }) + "\n")' \
     "$PROYECTO/$d/wildev/perfiles.json" "$PERFILES"
 done
@@ -195,6 +210,7 @@ paso "6/6 Verificación"
 if usa claude-code; then node "$RAIZ/scripts/integrar.js" verificar --proyecto "$PROYECTO"; fi
 if usa codex; then node "$RAIZ/scripts/integrar-codex.js" verificar --proyecto "$PROYECTO"; fi
 if usa opencode; then node "$RAIZ/scripts/integrar-opencode.js" verificar --proyecto "$PROYECTO"; fi
+if usa antigravity; then node "$RAIZ/scripts/integrar-antigravity.js" verificar --proyecto "$PROYECTO"; fi
 echo
 echo "Inicio de sesión (cada persona con su propia cuenta o clave; wildev-ai no guarda credenciales):"
 bash "$RAIZ/scripts/sesion.sh" --proyecto "$PROYECTO" --agentes "$AGENTES_IA" || true

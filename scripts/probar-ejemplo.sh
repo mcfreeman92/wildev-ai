@@ -73,5 +73,8 @@ case ",$AGENTES_IA," in *,opencode,*)
     ok(j.default_agent==="gentle-orchestrator" && j.agent && j.agent["code-reviewer"] && !String(j.agent["code-reviewer"].prompt||"").startsWith("{file:"), "OpenCode ve el orquestador de gentle-ai y los agentes de ECC con su prompt");
     ok(j.mcp && j.mcp.engram && j.mcp.engram.command[0]==="engram", "OpenCode declara Engram por su nombre");' "$TMP/opencode-config.json" || echo "✗ opencode debug config falló" ;;
 esac
+case ",$AGENTES_IA," in *,antigravity,*)
+  node "$RAIZ/scripts/integrar-antigravity.js" verificar --proyecto "$PROYECTO" ;;
+esac
 echo
 echo "Proyecto de prueba en: $PROYECTO"

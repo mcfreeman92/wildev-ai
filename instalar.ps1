@@ -50,18 +50,19 @@ function Instalar-Wildev {
     if ((Read-Host "Continuar? (s/n)") -notmatch "^[sS]") { Write-Host "No se instalo nada."; return 1 }
   }
 
-  $posibles = @("claude-code", "codex", "opencode")
+  $posibles = @("claude-code", "codex", "opencode", "antigravity")
   if (-not $Agentes -and -not $SinPreguntas) {
     Write-Host "  1. Claude Code (cuenta de Claude)"
     Write-Host "  2. Codex (cuenta de ChatGPT)"
-    Write-Host "  3. OpenCode (el proveedor que uses)"
+    Write-Host "  3. OpenCode (el proveedor que uses: DeepSeek, Gemini, Muse...)"
+    Write-Host "  4. Antigravity (Gemini con tu cuenta de Google)"
     $Agentes = @((Read-Host "Con que agente vas a trabajar? (numero, o varios separados por coma; Enter = 1)") -split "," |
-      ForEach-Object { $n = 0; if ([int]::TryParse($_.Trim(), [ref]$n) -and $n -ge 1 -and $n -le 3) { $posibles[$n - 1] } }) -join ","
+      ForEach-Object { $n = 0; if ([int]::TryParse($_.Trim(), [ref]$n) -and $n -ge 1 -and $n -le 4) { $posibles[$n - 1] } }) -join ","
   }
   $elegidosAg = @($Agentes -split "[ ,]+" | Where-Object { $_ })
   if (-not $elegidosAg.Count) { $elegidosAg = @("claude-code") }
   $desconocidos = @($elegidosAg | Where-Object { $posibles -notcontains $_ })
-  if ($desconocidos.Count) { Mal "agente no soportado: $($desconocidos -join ', ') (usa claude-code, codex u opencode)"; return 1 }
+  if ($desconocidos.Count) { Mal "agente no soportado: $($desconocidos -join ', ') (usa claude-code, codex, opencode o antigravity)"; return 1 }
   $Agentes = $elegidosAg -join ","
 
   Titulo "1/4 Revisando lo necesario"
@@ -108,6 +109,17 @@ function Instalar-Wildev {
     }
     if (Existe $a.cmd) { Bien $a.nombre }
     else { Mal $a.nombre; $fallos += "$($a.nombre): sigue $($a.web)" }
+  }
+
+  if ($elegidosAg -contains "antigravity") {
+    Agregar-Path (Join-Path $env:LOCALAPPDATA "agy\bin")
+    if (-not (Existe "agy")) {
+      Write-Host "  Instalando Antigravity CLI (instalador oficial de Google)..."
+      powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex" | Out-Host
+      Refrescar-Path
+    }
+    if (Existe "agy") { Bien "Antigravity CLI" }
+    else { Mal "Antigravity CLI"; $fallos += "Antigravity CLI: sigue https://antigravity.google/docs/cli/install" }
   }
 
   # Git Bash: se busca junto a git, porque "bash" a secas puede ser el de WSL.
@@ -187,6 +199,7 @@ function Instalar-Wildev {
     "claude-code" = "claude   (la primera vez, entra con TU cuenta de Claude de pago)"
     "codex" = "codex    (la primera vez, entra con TU cuenta de ChatGPT, o 'codex login')"
     "opencode" = "opencode (antes, una vez: 'opencode auth login' con TU proveedor)"
+    "antigravity" = "agy      (la primera vez, entra con TU cuenta de Google)"
   }
   Write-Host "  3. Abre tu agente:"
   foreach ($ag in $elegidosAg) { Write-Host "       $($como[$ag])" }

@@ -12,6 +12,8 @@ if [ -d "$PROYECTO/.claude/wildev" ]; then node "$RAIZ/scripts/integrar.js" veri
 if [ -d "$PROYECTO/.codex/wildev" ]; then node "$RAIZ/scripts/integrar-codex.js" verificar --proyecto "$PROYECTO" || estado=1; fi
 if [ -d "$PROYECTO/.opencode/wildev" ]; then node "$RAIZ/scripts/integrar-opencode.js" verificar --proyecto "$PROYECTO" || estado=1; fi
 
+if [ -d "$PROYECTO/.agents/wildev" ]; then node "$RAIZ/scripts/integrar-antigravity.js" verificar --proyecto "$PROYECTO" || estado=1; fi
+
 echo; echo "== Inicio de sesión (cada persona con su propia cuenta o clave)"
 bash "$RAIZ/scripts/sesion.sh" --proyecto "$PROYECTO" || true
 

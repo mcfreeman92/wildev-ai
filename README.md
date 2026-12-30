@@ -62,7 +62,7 @@ irm https://raw.githubusercontent.com/mcfreeman92/wildev-ai/main/instalar.ps1 | 
 
 O descarga el repositorio como ZIP, descomprímelo y haz doble clic en `instalar.cmd`.
 
-El instalador revisa Git, Node.js, Go y Claude Code, instala lo que falte, te dice qué falló si algo falla, prepara wildev-ai, te pregunta la carpeta y el tipo de proyecto, y termina explicando cómo empezar. Se puede volver a ejecutar. Te pregunta con qué agente vas a trabajar (Claude Code, Codex u OpenCode) e instala solo ese. Necesitas tu propia cuenta o clave de API para él.
+El instalador revisa Git, Node.js, Go y Claude Code, instala lo que falte, te dice qué falló si algo falla, prepara wildev-ai, te pregunta la carpeta y el tipo de proyecto, y termina explicando cómo empezar. Se puede volver a ejecutar. Te pregunta con qué agente vas a trabajar (Claude Code, Codex, OpenCode o Antigravity) e instala solo ese. Necesitas tu propia cuenta o clave de API para él.
 
 ### Linux y macOS
 
@@ -132,6 +132,40 @@ Con `--agentes opencode` (necesita OpenCode instalado), gentle-ai arma su config
 
 Comprobado con OpenCode 1.19 (`opencode debug config` y `opencode debug skill`). Si también usas Codex, OpenCode lee el `AGENTS.md` de la raíz; el bloque de Codex le dice que lo ignore. OpenCode instala por su cuenta las dependencias de los plugins en `.opencode/node_modules`, que su propio `.gitignore` deja fuera del repo.
 
+### Antigravity (Gemini con tu cuenta de Google)
+
+Google cerró Gemini CLI para las cuentas personales en junio de 2026; con cuenta de Google ahora se usa [Antigravity CLI](https://antigravity.google/docs/cli/install) (`agy`). Con `--agentes antigravity`, gentle-ai instala su parte en una carpeta aparte de la caché y wildev-ai la lleva a `.agents/`, que es lo que Antigravity lee en un proyecto: reglas, skills, agentes, Engram (`mcp_config.json`) y el contrato, más las skills, agentes y reglas de ECC del perfil. En Windows el instalador de wildev-ai instala `agy`; en Linux y macOS instálalo antes. Probado: que los archivos quedan instalados. **No probado:** una sesión real de Antigravity.
+
+### Otros modelos: DeepSeek, Gemini y Muse
+
+Cada persona usa **su propia cuenta o clave**. Tu código se envía al proveedor que elijas, con sus condiciones y sus precios.
+
+| Modelo | Con clave de API | Con tu cuenta |
+| --- | --- | --- |
+| DeepSeek | `wildev claude deepseek`, u OpenCode | No ofrece |
+| Gemini | OpenCode (clave de [AI Studio](https://aistudio.google.com/apikey)) | Antigravity (`agy`). En OpenCode, "Sign in with Google" solo con Google AI Ultra |
+| Muse (Meta) | `wildev claude muse`, u OpenCode | Solo en [Muse Code](https://dev.meta.ai/docs/muse-code.md), la herramienta de Meta |
+
+**En OpenCode:** `opencode auth login` (o `/connect` dentro), elige el proveedor y después el modelo con `/models`. wildev-ai ya deja declarado el proveedor de Muse, sin clave.
+
+**En Claude Code** (DeepSeek y Muse publican cómo): guarda tu clave una vez y abre así. Cambia `DEEPSEEK_API_KEY` por `MODEL_API_KEY` para Muse.
+
+```powershell
+[Environment]::SetEnvironmentVariable("DEEPSEEK_API_KEY", (Read-Host "Pega tu clave"), "User")
+```
+
+En una terminal nueva, dentro del proyecto:
+
+```powershell
+wildev claude deepseek
+```
+
+En Linux y macOS, define `export DEEPSEEK_API_KEY=...` y corre lo mismo. La clave se usa solo en esa sesión de Claude Code; wildev-ai no la escribe en ningún archivo. Escribir `claude` a secas sigue usando tu cuenta de Claude.
+
+Muse Code no está integrado como agente; según su documentación lee el `AGENTS.md` o `CLAUDE.md` del proyecto y sus skills, pero no lo hemos probado. No uses tu cuenta de Google de Antigravity dentro de otras herramientas: sus condiciones lo prohíben.
+
+**No probado:** ningún modelo real (no tenemos claves).
+
 ### Inicio de sesión
 
 Cada persona usa los agentes con **su propia cuenta o su propia clave**. wildev-ai no pide, guarda, copia ni comparte credenciales, y no hay nada en el repo que las contenga.
@@ -139,6 +173,7 @@ Cada persona usa los agentes con **su propia cuenta o su propia clave**. wildev-
 | Agente | Con tu cuenta | Con tu propia clave de API |
 | --- | --- | --- |
 | Claude Code | `claude` y luego `/login` con tu cuenta de Claude (Pro, Max, Team o Enterprise) | `ANTHROPIC_API_KEY` en tu entorno |
+| Antigravity | `agy` y entra con tu cuenta de Google | — |
 | Claude Code en la web | Ya entras con tu cuenta de claude.ai | — |
 | Codex | `codex login` con tu cuenta de ChatGPT | `OPENAI_API_KEY` en tu entorno |
 | OpenCode | `opencode auth login` con el proveedor que uses | La variable de tu proveedor |
@@ -163,6 +198,7 @@ El instalador deja `wildev` en `~/.local/bin`; sirve en PowerShell, Git Bash, Li
 | `wildev instalar` | Instala o actualiza wildev-ai en el proyecto actual |
 | `wildev perfiles` | Lista los perfiles |
 | `wildev agentes [lista]` | Muestra o cambia tu agente |
+| `wildev claude deepseek` o `muse` | Abre Claude Code con ese modelo y tu clave |
 | `wildev diagnostico` | Revisa la instalación |
 | `wildev sesion` | Dice si cada agente tiene tu sesión |
 | `wildev escanear` | Escaneo de seguridad |
@@ -194,7 +230,7 @@ scripts/probar-ejemplo.sh laravel laravel claude-code,codex,opencode  # instalac
 - **Fase 2 (0.2 y 0.3):** contexto ligero (de unos 53 mil a 31 mil tokens) y revisores de ECC como verificadores independientes de gentle-ai. En 0.4 se suma la protección de las configs de PHP con reglas de Hookify (la idea quedó redactada para proponerla a ECC).
 - **Fase 3 (0.5):** aprendizaje con `/learn-eval` de ECC guardado en Engram con tu aprobación, y escaneo de seguridad con AgentShield.
 - **Fase 4 (0.6 y 0.7):** Codex y OpenCode en el mismo proyecto, y revisión de que cada persona entre con su propia cuenta.
-- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos. En 0.8.1, Flutter en el perfil `movil`. En 0.10.0, eliges tu agente y solo se instala ese. En 0.9.0, el comando `wildev`, y cada release publicado trae sus comandos de instalación, probados antes de publicarse.
+- **0.8:** instalador de Windows en un paso, perfiles `cpp`, `csharp` y `qt`, y restauración del modo de permisos. En 0.8.1, Flutter en el perfil `movil`. En 0.11.0, DeepSeek, Gemini y Muse, y Antigravity como cuarto agente. En 0.10.0, eliges tu agente y solo se instala ese. En 0.9.0, el comando `wildev`, y cada release publicado trae sus comandos de instalación, probados antes de publicarse.
 
 ## Autoría
 

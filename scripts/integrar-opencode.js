@@ -18,6 +18,22 @@ const path = require('path');
 const w = require('./integrar.js');
 
 const SCHEMA = 'https://opencode.ai/config.json';
+// Meta publica este bloque para usar Muse en OpenCode (https://dev.meta.ai/docs/coding-agents).
+// No lleva clave: cada persona la pone con /connect.
+const PROVEEDOR_META = {
+  name: 'Meta Model API',
+  npm: '@ai-sdk/openai',
+  options: { baseURL: 'https://api.meta.ai/v1' },
+  models: {
+    'muse-spark-1.3': {
+      name: 'muse-spark-1.3',
+      reasoning: true,
+      limit: { context: 1048576, output: 131072 },
+      modalities: { input: ['text', 'image', 'pdf', 'video'], output: ['text'] },
+      options: { reasoningEffort: 'high', reasoningSummary: 'auto', include: ['reasoning.encrypted_content'] },
+    },
+  },
+};
 const INSTRUCCIONES = ['.opencode/AGENTS.md', '.opencode/wildev-contrato.md'];
 
 function rutasOc(proyecto) {
@@ -102,6 +118,7 @@ function armarConfig(actual, gentle, agentesEcc, previo) {
     if (comando.length && esRutaEngram(comando[0])) comando[0] = 'engram';
     cfg.mcp.engram = { ...engram, command: comando };
   }
+  cfg.provider = { meta: PROVEEDOR_META, ...(cfg.provider || {}) };
   cfg.instructions = w.unicos([...(cfg.instructions || []), ...INSTRUCCIONES]);
   return { cfg, gestionados };
 }
@@ -199,4 +216,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { esRutaEngram, pluginPortable, planOpencode, armarConfig, contratoOpencode, aplicar, verificar, INSTRUCCIONES };
+module.exports = { esRutaEngram, pluginPortable, planOpencode, armarConfig, contratoOpencode, aplicar, verificar, INSTRUCCIONES, PROVEEDOR_META };
